@@ -1,0 +1,154 @@
+# The PHP parity contract for this port. Format: the kit's parity/README.md.
+# Validate with `scripts/kit parity validate`; the README's parity table is generated from it.
+schema = 1
+
+[upstream]
+package = "linuxserver/heimdall"
+version = "2.8.5"
+commit = "1d1f324bf552420e8aa05ea57762b10ffadd241b"
+license = "MIT"
+url = "https://github.com/linuxserver/Heimdall"
+
+[environment]
+# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
+image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
+php = "8.4"
+
+[environment.packages]
+"linuxserver/heimdall" = "2.8.5"
+
+[regenerate]
+setup = "install-php-extensions @composer >/dev/null"
+command = "conformance/generate.sh"
+outputs = ["conformance/fixtures"]
+
+[fixtures]
+count = 0
+source = "self"
+
+[parity]
+level = "partial"
+verified = 2026-12-06
+
+[[ability]]
+id = "db.schema.sqlite"
+upstream = "13-table Heimdall v2.8.5 SQLite schema (root id=0, shared user_id=0, soft deletes, item_tag, setting_user, applications)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "db.schema.mysql"
+upstream = "13-table Heimdall v2.8.5 MySQL/MariaDB optional schema compatibility"
+status = "planned"
+core = false
+
+[[ability]]
+id = "config.env_and_secrets"
+upstream = ".env, process env, and LinuxServer FILE__* secret precedence"
+status = "planned"
+core = true
+
+[[ability]]
+id = "config.nginx_access_gate"
+upstream = "Fail-closed /config/nginx/ access-control check before binding listeners"
+status = "planned"
+core = true
+
+[[ability]]
+id = "i18n.locales"
+upstream = "27 locales / 107 PHP language dictionaries exported via oxblade lang"
+status = "planned"
+core = true
+
+[[ability]]
+id = "auth.profiles_and_bcrypt"
+upstream = "Multi-user profile switcher, passwordless profiles, $2y$ bcrypt, public_front, /autologin/{uuid}, proxy headers"
+status = "planned"
+core = true
+
+[[ability]]
+id = "dashboard.items_and_tags"
+upstream = "Tiles, tags (folders/tags/categories), pinning, drag reorder, soft delete and trash restore"
+status = "planned"
+core = true
+
+[[ability]]
+id = "settings.per_user"
+upstream = "4 setting groups, 15 seeded settings (IDs 1-5, 7-16), setting_user overrides and clear"
+status = "planned"
+core = true
+
+[[ability]]
+id = "search.providers_and_launcher"
+upstream = "searchproviders.yaml, quick launcher (/search/items), autocomplete, and 4 Foundation SearchInterface providers"
+status = "planned"
+core = true
+
+[[ability]]
+id = "media.uploads_and_svg"
+upstream = "/storage/{avatars,backgrounds,icons}, legacy supportedapps->icons rewrite, clean-room SVG sanitizer"
+status = "planned"
+core = true
+
+[[ability]]
+id = "items.import_export"
+upstream = "HeimdallExport.json export (GET /api/item) and validated import (POST /api/item)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "views.oxblade_and_assets"
+upstream = "39 migrated oxblade views, rebuilt Vite JS/CSS with Font Awesome Free and clean-room geometric background"
+status = "planned"
+core = true
+
+[[ability]]
+id = "apps.catalog_701"
+upstream = "701 Heimdall-Apps catalog entries (539 Foundation + 162 Enhanced) plus private local applications preservation"
+status = "planned"
+core = true
+
+[[ability]]
+id = "apps.declarative_engine"
+upstream = "Tier 1 + Tier 2 declarative TOML enhanced-app engine, structured forms, bound test_config, escaped StatTile"
+status = "planned"
+core = true
+
+[[ability]]
+id = "apps.flagship_15"
+upstream = "15 flagship enhanced apps (17 distinct appids) verified with per-identity mock-HTTP fixtures"
+status = "planned"
+core = true
+
+[[ability]]
+id = "apps.shortlist_35"
+upstream = "35 active shortlist enhanced apps (v0.2.0 M4) including TrueNAS WebSocket and UniFi adapters"
+status = "planned"
+core = false
+
+[[ability]]
+id = "container.linuxserver_dropin"
+upstream = "Clean-room multi-arch OCI image (:80/:443 rustls, PUID/PGID/TZ/UMASK, /config/keys)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "security.csrf_and_post_mutations"
+upstream = "CSRF protection on order/appload/test_config and POST replacing legacy GET mutations"
+status = "diverged"
+core = true
+reason = "Security hardening: removes Heimdall CSRF exemptions and state-mutating GET routes while keeping all UI controls functional."
+
+[[ability]]
+id = "assets.fontawesome_free"
+upstream = "Replace bundled Font Awesome Pro 5 assets with licensed Font Awesome Free"
+status = "diverged"
+core = true
+reason = "Licence compliance: Font Awesome Pro cannot be redistributed in an MIT open-source package; all 24 UI classes and SCSS pseudo-elements are preserved."
+
+[[ability]]
+id = "assets.geometric_background"
+upstream = "Clean-room MIT seeded geometric background replacing GPLv3 Trianglify"
+status = "diverged"
+core = false
+reason = "Licence compliance: GPLv3 Trianglify cannot be bundled in MIT distribution; preserves trianglify and trianglify_seed settings with deterministic SVG geometry."

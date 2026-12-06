@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/oxdall-conformance",
+    "description": "The PHP oracle for oxdall's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "linuxserver/heimdall": "2.8.5"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

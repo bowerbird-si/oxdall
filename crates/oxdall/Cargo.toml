@@ -1,0 +1,30 @@
+[package]
+name = "oxdall"
+description = "Rust port of linuxserver/heimdall: self-hosted application dashboard for Laravel for Rust. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/oxdall"
+readme = "README.md"
+keywords = ["laravel", "heimdall", "dashboard", "homelab", "oxdall"]
+categories = ["web-programming"]
+include = [
+    "src/**",
+    "examples/**",
+    "resources/**",
+    "lang/**",
+    "apps/**",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "Cargo.toml",
+]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
