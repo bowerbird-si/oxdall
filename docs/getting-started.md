@@ -1,7 +1,7 @@
 # Getting started
 
 Oxdall provides a native dashboard and profile editor with tiles, tags, search,
-settings, item import/export, a built-in app catalog, and live statistics for supported apps.
+settings, item import/export, a built-in app catalog, and live statistics for 35 verified enhanced-app identities.
 
 From the repository, build or run the single binary:
 

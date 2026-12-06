@@ -187,7 +187,40 @@ core = true
 [[ability]]
 id = "apps.shortlist_35"
 upstream = "35 active shortlist enhanced apps (v0.2.0 M4) including TrueNAS WebSocket and UniFi adapters"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m4_shortlist.rs::lidarr",
+  "crates/oxdall/tests/m4_shortlist.rs::emby",
+  "crates/oxdall/tests/m4_shortlist.rs::nzbget",
+  "crates/oxdall/tests/m4_shortlist.rs::deluge",
+  "crates/oxdall/tests/m4_shortlist.rs::nextcloud",
+  "crates/oxdall/tests/m4_shortlist.rs::nginxproxymanager",
+  "crates/oxdall/tests/m4_shortlist.rs::traefik",
+  "crates/oxdall/tests/m4_shortlist.rs::paperlessngx",
+  "crates/oxdall/tests/m4_shortlist.rs::glances",
+  "crates/oxdall/tests/m4_shortlist.rs::netdata",
+  "crates/oxdall/tests/m4_shortlist.rs::gitea",
+  "crates/oxdall/tests/m4_shortlist.rs::speedtesttracker",
+  "crates/oxdall/tests/m4_shortlist.rs::homeassistant",
+  "crates/oxdall/tests/m4_shortlist.rs::uptimekuma",
+  "crates/oxdall/tests/m4_shortlist.rs::proxmox",
+  "crates/oxdall/tests/m4_shortlist.rs::truenascore",
+  "crates/oxdall/tests/m4_shortlist.rs::truenasscale",
+  "crates/oxdall/tests/m4_shortlist.rs::unifi",
+  "crates/oxdall/tests/m4_shortlist.rs::unifi_os_with_csrf_totp_and_logout",
+  "crates/oxdall/tests/m4_shortlist.rs::unifi_rejects_unsafe_sites_before_login",
+  "crates/oxdall/tests/m4_shortlist.rs::truenas_auto_falls_back_to_rest",
+  "crates/oxdall/tests/m4_shortlist.rs::truenas_websocket_blocks_metadata_and_private_addresses",
+  "crates/oxdall/tests/m4_shortlist.rs::truenas_websocket_enforces_frame_and_aggregate_limits",
+  "crates/oxdall/tests/m4_shortlist.rs::truenas_websocket_does_not_follow_redirects",
+  "crates/oxdall/tests/m4_shortlist.rs::truenas_wss_requires_trust_or_explicit_tls_opt_out",
+  "crates/oxdall/tests/m4_shortlist.rs::proxmox_fanout_caps_and_skips_unsafe_segments",
+  "crates/oxdall/tests/m4_shortlist.rs::deluge_gzip_cannot_expand_past_remaining_poll_budget",
+  "crates/oxdall/tests/m4_shortlist.rs::retired_readarr_stays_launcher_only",
+  "crates/oxdall/src/apps/adapters.rs::unifi_rfc6238_sha1",
+  "crates/oxdall/src/apps/engine.rs::structured_protocol_bodies_keep_field_values_as_data",
+  "crates/oxdall/tests/fuzz_corpus.rs::replay_m4_connector_decoders",
+]
 core = false
 
 [[ability]]

@@ -18,11 +18,25 @@ fetching missing catalog icons from `APP_SOURCE/<class>/<filename>`, set
 `OXDALL_FETCH_CATALOG_ICONS=true`. The fetch uses a public HTTP(S) destination,
 sends no connector credentials and never writes to the volume.
 
+Oxdall has 35 verified enhanced-app identities. The original set covers
 Sonarr, Radarr, Prowlarr, Bazarr, Plex, Jellyfin, Tautulli, Seerr,
 Jellyseerr, Overseerr, qBittorrent, SABnzbd, Transmission, Pi-hole,
-AdGuard Home, Portainer and Immich have built-in connectors. Other enhanced
-apps remain clickable launcher tiles. Editing the launcher does not rewrite
-their saved settings.
+AdGuard Home, Portainer and Immich. The expanded set adds Lidarr, Emby,
+NZBGet, Deluge, Nextcloud, Nginx Proxy Manager, Traefik, Paperless-ngx,
+Glances, Netdata, Gitea, Speedtest Tracker, Home Assistant, Uptime Kuma,
+Proxmox, TrueNAS CORE, TrueNAS SCALE and UniFi. Other apps, including
+retired Readarr, remain clickable launcher tiles. Editing the launcher does
+not rewrite their saved settings.
+
+TrueNAS defaults to WebSocket with legacy REST fallback. You can choose a
+transport explicitly. Supply the API key owner's username for the newer
+[`auth.login_ex` WebSocket login](https://api.truenas.com/v25.10.0/api_methods_auth.login_ex.html).
+For UniFi, set the site slug if it is not
+`default`. The connector accepts a Base32 TOTP secret or a legacy TOTP URI
+with SHA-1, six digits and a 30-second period. Controllers that reject reuse
+of a TOTP code can reject a second poll in the same 30-second period. Home
+Assistant uses fixed light-count templates and preserves custom titles.
+Imported custom template expressions are not sent to Home Assistant.
 
 | Route | Oxdall behaviour |
 | --- | --- |

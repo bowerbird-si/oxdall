@@ -6,6 +6,12 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+### Added
+
+- Verified 18 more enhanced-app identities with local request and tile fixtures, bringing the active shortlist to 35. Readarr remains launcher-only.
+- Declarative JSON-RPC, XML-RPC, GraphQL and SOAP bodies, Prometheus and template text decoders, and capped list fan-out.
+- TrueNAS WebSocket JSON-RPC and legacy REST, UniFi classic and UniFi OS sessions with optional TOTP, and an offline PHP-to-spec draft converter.
+
 ## [0.1.0] - 2026-12-06
 
 ### Added

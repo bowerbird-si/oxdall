@@ -1,4 +1,5 @@
 /target
+/scripts/__pycache__/
 /conformance/php/vendor
 /fuzz/target
 /fuzz/corpus/*/.*
