@@ -1,0 +1,72 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "8acd9f66ec707deda1345479909166aa1c31bdad"
+name = "Glances"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "availablestats"
+label = "Visible stats"
+kind = "multi_select"
+options = [{ value = "CpuTotal", label = "CpuTotal" }, { value = "MemTotal", label = "MemTotal" }, { value = "MemAvail", label = "MemAvail" }, { value = "MemUsage", label = "MemUsage" }]
+
+[[test]]
+id = "test"
+path = "api/4/status"
+
+[[poll]]
+id = "CpuTotal"
+path = "api/4/cpu/total"
+when = { field = "availablestats", op = "contains", value = "CpuTotal" }
+
+[[poll]]
+id = "MemTotal"
+path = "api/4/mem/total"
+when = { field = "availablestats", op = "contains", value = "MemTotal" }
+
+[[poll]]
+id = "MemAvail"
+path = "api/4/mem/available"
+when = { field = "availablestats", op = "contains", value = "MemAvail" }
+
+[[poll]]
+id = "MemUsage"
+path = "api/4/mem/used"
+when = { field = "availablestats", op = "contains", value = "MemUsage" }
+
+[[pairs]]
+id = "CpuTotal"
+step = "CpuTotal"
+label = "CpuTotal"
+path = "total"
+format = "number"
+
+[[pairs]]
+id = "MemTotal"
+step = "MemTotal"
+label = "MemTotal"
+path = "total"
+format = "gib_decimal"
+
+[[pairs]]
+id = "MemAvail"
+step = "MemAvail"
+label = "MemAvail"
+path = "available"
+format = "gib_decimal"
+
+[[pairs]]
+id = "MemUsage"
+step = "MemUsage"
+label = "MemUsage"
+path = "used"
+format = "gib_decimal"

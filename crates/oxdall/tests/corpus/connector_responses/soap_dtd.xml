@@ -1,0 +1,2 @@
+<!DOCTYPE test [<!ENTITY value SYSTEM "file:///fixture">]>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><value>&value;</value></s:Body></s:Envelope>

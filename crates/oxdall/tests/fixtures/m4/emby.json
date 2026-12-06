@@ -1,0 +1,39 @@
+{
+  "name": "Emby",
+  "appid": "3021fea57e9b932f14822d47e47d163f47812ef1",
+  "config": {
+    "availablestats": [
+      "MovieCount",
+      "SeriesCount"
+    ],
+    "password": "key"
+  },
+  "test": [
+    {
+      "path": "/System/Info",
+      "response": {
+        "Id": "fixture"
+      },
+      "headers": {
+        "x-emby-token": "key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/emby/Items/Counts",
+      "response": {
+        "MovieCount": 6,
+        "SeriesCount": 2
+      },
+      "headers": {
+        "x-emby-token": "key"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "Movies": "6",
+    "Series": "2"
+  }
+}

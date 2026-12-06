@@ -1,0 +1,72 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "f2baa52d02ca888455ce47823f47bf372d5eecb3"
+name = "Nextcloud"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "segment"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[fields]]
+key = "availablestats"
+label = "Visible stats"
+kind = "multi_select"
+options = [{ value = "relative", label = "Usage" }, { value = "used", label = "Used Space" }, { value = "free", label = "Free Space" }, { value = "total", label = "Total Space" }]
+
+[[poll]]
+id = "stats"
+path = "ocs/v2.php/cloud/users/{username:segment}?format=json"
+auth = [{ type = "basic", username = "username", password = "password", optional = false }, { type = "static_header", name = "OCS-APIRequest", value = "true" }]
+check = { path = "ocs.data.quota" }
+
+[[pairs]]
+id = "relative"
+step = "stats"
+label = "Usage"
+path = "ocs.data.quota.relative"
+when = { field = "availablestats", op = "contains", value = "relative" }
+format = "percent"
+fallback = "N/A"
+
+[[pairs]]
+id = "used"
+step = "stats"
+label = "Used Space"
+path = "ocs.data.quota.used"
+when = { field = "availablestats", op = "contains", value = "used" }
+format = "bytes"
+fallback = "N/A"
+
+[[pairs]]
+id = "free"
+step = "stats"
+label = "Free Space"
+path = "ocs.data.quota.free"
+when = { field = "availablestats", op = "contains", value = "free" }
+format = "bytes"
+fallback = "N/A"
+
+[[pairs]]
+id = "total"
+step = "stats"
+label = "Total Space"
+path = "ocs.data.quota.total"
+when = { field = "availablestats", op = "contains", value = "total" }
+format = "bytes"
+fallback = "N/A"

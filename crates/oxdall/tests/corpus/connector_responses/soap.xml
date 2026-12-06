@@ -1,0 +1,1 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><m:Status xmlns:m="urn:fixture"><m:Count>12</m:Count></m:Status></s:Body></s:Envelope>

@@ -1,4 +1,5 @@
 use std::{
+    io::Read,
     net::{IpAddr, Ipv4Addr, SocketAddr},
     time::Duration,
 };
@@ -13,7 +14,7 @@ use url::{Host, Url};
 
 pub(crate) const MAX_BODY: usize = 2 * 1024 * 1024;
 pub(crate) const POLL_TIMEOUT: Duration = Duration::from_secs(12);
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -73,6 +74,15 @@ pub(crate) struct Reply {
 }
 
 impl Poll {
+    pub fn charge(&mut self, n: usize) -> Result<(), ConnectorError> {
+        let Some(remaining) = self.remaining.checked_sub(n) else {
+            self.remaining = 0;
+            return Err(ConnectorError::Response);
+        };
+        self.remaining = remaining;
+        Ok(())
+    }
+
     pub async fn request(
         &mut self,
         method: Method,
@@ -121,13 +131,23 @@ impl Poll {
                 return Err(ConnectorError::Response);
             }
             while let Some(chunk) = response.chunk().await.map_err(|_| ConnectorError::Response)? {
-                self.remaining = self
-                    .remaining
-                    .checked_sub(chunk.len())
-                    .ok_or(ConnectorError::Response)?;
+                self.charge(chunk.len())?;
                 bytes.extend_from_slice(&chunk);
             }
             if !matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) {
+                if response_headers
+                    .get(header::CONTENT_ENCODING)
+                    .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"))
+                {
+                    // Charge both wire bytes and expanded bytes to the same poll.
+                    let mut decoded = Vec::new();
+                    flate2::read::MultiGzDecoder::new(bytes.as_slice())
+                        .take(self.remaining as u64 + 1)
+                        .read_to_end(&mut decoded)
+                        .map_err(|_| ConnectorError::Response)?;
+                    self.charge(decoded.len())?;
+                    bytes = decoded;
+                }
                 return Ok(Reply {
                     status,
                     headers: response_headers,
@@ -173,23 +193,14 @@ async fn client(url: &Url, allow_internal: bool, ignore_tls: bool) -> Result<Cli
     }
     let builder = Client::builder()
         .no_proxy()
+        .no_gzip()
         .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(3))
         .danger_accept_invalid_certs(ignore_tls);
     let port = url.port_or_known_default().ok_or(ConnectorError::Destination)?;
     let builder = match url.host().ok_or(ConnectorError::Destination)? {
         Host::Domain(host) => {
-            let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
-                .await
-                .map_err(|_| ConnectorError::Destination)?
-                .take(33)
-                .collect();
-            if addresses.is_empty()
-                || addresses.len() > 32
-                || addresses.iter().any(|addr| !permitted(addr.ip(), allow_internal))
-            {
-                return Err(ConnectorError::Destination);
-            }
+            let addresses = resolve(host, port, allow_internal).await?;
             builder.resolve_to_addrs(host, &addresses)
         }
         Host::Ipv4(ip) if permitted(ip.into(), allow_internal) => builder,
@@ -197,6 +208,35 @@ async fn client(url: &Url, allow_internal: bool, ignore_tls: bool) -> Result<Cli
         _ => return Err(ConnectorError::Destination),
     };
     builder.build().map_err(|_| ConnectorError::Request)
+}
+
+pub(crate) async fn resolve(
+    host: &str,
+    port: u16,
+    allow_internal: bool,
+) -> Result<Vec<SocketAddr>, ConnectorError> {
+    let addresses: Vec<_> = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| ConnectorError::Destination)?
+        .take(33)
+        .collect();
+    if addresses.is_empty()
+        || addresses.len() > 32
+        || addresses.iter().any(|addr| !permitted(addr.ip(), allow_internal))
+    {
+        return Err(ConnectorError::Destination);
+    }
+    Ok(addresses)
+}
+
+pub(crate) fn safe_segment(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 255
+        && value != "."
+        && !value.contains("..")
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 pub(crate) fn permitted(ip: IpAddr, allow_internal: bool) -> bool {

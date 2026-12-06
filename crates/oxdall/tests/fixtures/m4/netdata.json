@@ -1,0 +1,79 @@
+{
+  "name": "Netdata",
+  "appid": "810d3926feac8c1bd3957fdac48b6c9475b932d0",
+  "config": {
+    "availablestats": [
+      "cpu",
+      "memory_used",
+      "network_in"
+    ]
+  },
+  "test": [
+    {
+      "path": "/api/v1/allmetrics",
+      "response": {
+        "system.cpu": {
+          "dimensions": {
+            "idle": {
+              "value": 39.2
+            }
+          }
+        },
+        "system.ram": {
+          "dimensions": {
+            "used": {
+              "value": 120.3
+            }
+          }
+        },
+        "system.net": {
+          "dimensions": {
+            "InOctets": {
+              "value": 15.9
+            }
+          }
+        }
+      },
+      "query": {
+        "format": "json"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v1/allmetrics",
+      "response": {
+        "system.cpu": {
+          "dimensions": {
+            "idle": {
+              "value": 39.2
+            }
+          }
+        },
+        "system.ram": {
+          "dimensions": {
+            "used": {
+              "value": 120.3
+            }
+          }
+        },
+        "system.net": {
+          "dimensions": {
+            "InOctets": {
+              "value": 15.9
+            }
+          }
+        }
+      },
+      "query": {
+        "format": "json"
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "CPU": "60.8%",
+    "Mem Used": "120.3 MB",
+    "Net In": "15.9 KB/s"
+  }
+}

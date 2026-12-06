@@ -1,0 +1,123 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "810d3926feac8c1bd3957fdac48b6c9475b932d0"
+name = "Netdata"
+active_on = ["stats"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "availablestats"
+label = "Visible stats"
+kind = "multi_select"
+options = [{ value = "cpu", label = "CPU" }, { value = "memory_free", label = "Mem Free" }, { value = "memory_used", label = "Mem Used" }, { value = "load1", label = "Load 1" }, { value = "load5", label = "Load 5" }, { value = "load15", label = "Load 15" }, { value = "disk_in", label = "Disk In" }, { value = "disk_out", label = "Disk Out" }, { value = "network_in", label = "Net In" }, { value = "network_out", label = "Net Out" }]
+
+[[poll]]
+id = "stats"
+path = "api/v1/allmetrics?format=json"
+
+[[pairs]]
+id = "cpu"
+step = "stats"
+label = "CPU"
+path = "#/system.cpu/dimensions/idle/value"
+when = { field = "availablestats", op = "contains", value = "cpu" }
+format = "percent"
+fallback = "N/A"
+factor = -1
+offset = 100
+
+[[pairs]]
+id = "memory_free"
+step = "stats"
+label = "Mem Free"
+path = "#/system.ram/dimensions/free/value"
+when = { field = "availablestats", op = "contains", value = "memory_free" }
+format = "decimal"
+fallback = "N/A"
+suffix = " MB"
+
+[[pairs]]
+id = "memory_used"
+step = "stats"
+label = "Mem Used"
+path = "#/system.ram/dimensions/used/value"
+when = { field = "availablestats", op = "contains", value = "memory_used" }
+format = "decimal"
+fallback = "N/A"
+suffix = " MB"
+
+[[pairs]]
+id = "load1"
+step = "stats"
+label = "Load 1"
+path = "#/system.load/dimensions/load1/value"
+when = { field = "availablestats", op = "contains", value = "load1" }
+format = "raw_text"
+fallback = "N/A"
+
+[[pairs]]
+id = "load5"
+step = "stats"
+label = "Load 5"
+path = "#/system.load/dimensions/load5/value"
+when = { field = "availablestats", op = "contains", value = "load5" }
+format = "raw_text"
+fallback = "N/A"
+
+[[pairs]]
+id = "load15"
+step = "stats"
+label = "Load 15"
+path = "#/system.load/dimensions/load15/value"
+when = { field = "availablestats", op = "contains", value = "load15" }
+format = "raw_text"
+fallback = "N/A"
+
+[[pairs]]
+id = "disk_in"
+step = "stats"
+label = "Disk In"
+path = "#/system.io/dimensions/in/value"
+when = { field = "availablestats", op = "contains", value = "disk_in" }
+format = "decimal"
+fallback = "N/A"
+suffix = " KB/s"
+
+[[pairs]]
+id = "disk_out"
+step = "stats"
+label = "Disk Out"
+path = "#/system.io/dimensions/out/value"
+when = { field = "availablestats", op = "contains", value = "disk_out" }
+format = "decimal"
+fallback = "N/A"
+suffix = " KB/s"
+
+[[pairs]]
+id = "network_in"
+step = "stats"
+label = "Net In"
+path = "#/system.net/dimensions/InOctets/value"
+when = { field = "availablestats", op = "contains", value = "network_in" }
+format = "decimal"
+fallback = "N/A"
+suffix = " KB/s"
+
+[[pairs]]
+id = "network_out"
+step = "stats"
+label = "Net Out"
+path = "#/system.net/dimensions/OutOctets/value"
+when = { field = "availablestats", op = "contains", value = "network_out" }
+format = "decimal"
+fallback = "N/A"
+suffix = " KB/s"

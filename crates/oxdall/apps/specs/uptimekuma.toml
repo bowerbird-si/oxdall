@@ -1,0 +1,50 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "366c6646eedab83cc4b349f198424d2291cbfa76"
+name = "UptimeKuma"
+active_when = ["down"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[poll]]
+id = "stats"
+path = "metrics"
+auth = [{ type = "basic", username = "", password = "apikey", optional = true }]
+response = "prometheus"
+check = { path = "monitor_status" }
+
+[[pairs]]
+id = "up"
+step = "stats"
+label = "Up"
+path = "monitor_status"
+reduce = "count"
+filters = [{ path = "value", op = "filter_eq", value = 1 }]
+fallback = 0
+
+[[pairs]]
+id = "down"
+step = "stats"
+label = "Down"
+path = "monitor_status"
+reduce = "count"
+filters = [{ path = "value", op = "filter_eq", value = 0 }]
+fallback = 0

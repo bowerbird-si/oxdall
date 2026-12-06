@@ -1,0 +1,2 @@
+# TYPE monitor_status gauge
+monitor_status{monitor_name="test } \"name\""} 1e0 1730000010000

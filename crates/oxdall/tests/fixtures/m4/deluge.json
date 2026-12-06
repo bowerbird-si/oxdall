@@ -1,0 +1,104 @@
+{
+  "name": "Deluge",
+  "appid": "bc28bfa49a73fd2384cbecd6572ea72d0166aa28",
+  "config": {
+    "password": "p\"w"
+  },
+  "test": [
+    {
+      "path": "/json",
+      "response": {
+        "result": true
+      },
+      "method": "POST",
+      "body": {
+        "method": "auth.login",
+        "params": [
+          "p\"w"
+        ],
+        "id": 1
+      },
+      "reply_headers": {
+        "set-cookie": "_session_id=fixture; Path=/"
+      },
+      "gzip": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept-encoding": "gzip"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/json",
+      "response": {
+        "result": true
+      },
+      "method": "POST",
+      "body": {
+        "method": "auth.login",
+        "params": [
+          "p\"w"
+        ],
+        "id": 1
+      },
+      "reply_headers": {
+        "set-cookie": "_session_id=fixture; Path=/"
+      },
+      "gzip": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept-encoding": "gzip"
+      }
+    },
+    {
+      "path": "/json",
+      "response": {
+        "result": {
+          "stats": {
+            "download_rate": 1700,
+            "upload_rate": 200
+          },
+          "filters": {
+            "state": [
+              [
+                "Seeding",
+                9
+              ],
+              [
+                "Active",
+                1
+              ],
+              [
+                "Downloading",
+                3
+              ]
+            ]
+          }
+        }
+      },
+      "method": "POST",
+      "body": {
+        "method": "web.update_ui",
+        "params": [
+          [
+            "none"
+          ],
+          {}
+        ],
+        "id": 1
+      },
+      "gzip": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept-encoding": "gzip",
+        "cookie": "_session_id=fixture"
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "Leech: 3": "1.70 kB/s",
+    "Seed: 9": "200 B/s"
+  }
+}

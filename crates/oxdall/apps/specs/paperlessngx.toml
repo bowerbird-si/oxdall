@@ -1,0 +1,43 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "23e9c842d2423902706ae92996554f6fbd92c502"
+name = "PaperlessNgx"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "stats"
+path = "api/statistics/"
+auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "Token " }]
+
+[[test]]
+id = "test"
+path = "api/documents/"
+auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "Token " }]
+
+[[pairs]]
+id = "documents"
+step = "stats"
+label = "Documents"
+path = "documents_total"
+fallback = 0
+
+[[pairs]]
+id = "inbox"
+step = "stats"
+label = "Inbox"
+path = "documents_inbox"
+fallback = 0

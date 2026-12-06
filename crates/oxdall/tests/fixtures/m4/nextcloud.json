@@ -1,0 +1,61 @@
+{
+  "name": "Nextcloud",
+  "appid": "f2baa52d02ca888455ce47823f47bf372d5eecb3",
+  "config": {
+    "availablestats": [
+      "relative",
+      "used"
+    ],
+    "username": "fixture",
+    "password": "pw"
+  },
+  "test": [
+    {
+      "path": "/ocs/v2.php/cloud/users/fixture",
+      "response": {
+        "ocs": {
+          "data": {
+            "quota": {
+              "relative": 39.42,
+              "used": 8000000
+            }
+          }
+        }
+      },
+      "query": {
+        "format": "json"
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw==",
+        "ocs-apirequest": "true"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/ocs/v2.php/cloud/users/fixture",
+      "response": {
+        "ocs": {
+          "data": {
+            "quota": {
+              "relative": 39.42,
+              "used": 8000000
+            }
+          }
+        }
+      },
+      "query": {
+        "format": "json"
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw==",
+        "ocs-apirequest": "true"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "Usage": "39.4%",
+    "Used Space": "8.00 MB"
+  }
+}

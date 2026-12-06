@@ -1,0 +1,71 @@
+{
+  "name": "Gitea",
+  "appid": "060b3b99f88e96085b4a68e095bc9e3d1d91e1bc",
+  "config": {
+    "availablestats": [
+      "Repos",
+      "Orgs",
+      "Users"
+    ],
+    "apikey": "key"
+  },
+  "test": [
+    {
+      "path": "/api/v1/users/search",
+      "response": {
+        "data": [
+          {
+            "id": 1
+          }
+        ]
+      },
+      "headers": {
+        "authorization": "token key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v1/repos/search",
+      "response": {
+        "data": [
+          {},
+          {}
+        ]
+      },
+      "headers": {
+        "authorization": "token key"
+      }
+    },
+    {
+      "path": "/api/v1/orgs",
+      "response": [
+        {},
+        {},
+        {}
+      ],
+      "headers": {
+        "authorization": "token key"
+      }
+    },
+    {
+      "path": "/api/v1/users/search",
+      "response": {
+        "data": [
+          {
+            "id": 1
+          }
+        ]
+      },
+      "headers": {
+        "authorization": "token key"
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "Repos": "2",
+    "Orgs": "3",
+    "Users": "1"
+  }
+}

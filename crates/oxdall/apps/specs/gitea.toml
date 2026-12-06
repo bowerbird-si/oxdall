@@ -1,0 +1,73 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "060b3b99f88e96085b4a68e095bc9e3d1d91e1bc"
+name = "Gitea"
+active_on = ["users"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[fields]]
+key = "availablestats"
+label = "Visible stats"
+kind = "multi_select"
+options = [{ value = "Repos", label = "Repos" }, { value = "Orgs", label = "Orgs" }, { value = "Users", label = "Users" }]
+
+[[poll]]
+id = "repos"
+path = "api/v1/repos/search"
+auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "token " }]
+
+[[poll]]
+id = "orgs"
+path = "api/v1/orgs"
+auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "token " }]
+
+[[poll]]
+id = "users"
+path = "api/v1/users/search"
+auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "token " }]
+
+[[test]]
+id = "test"
+path = "api/v1/users/search"
+auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "token " }]
+
+[[pairs]]
+id = "Repos"
+step = "repos"
+label = "Repos"
+path = "data"
+when = { field = "availablestats", op = "contains", value = "Repos" }
+reduce = "count"
+fallback_path = "$"
+
+[[pairs]]
+id = "Orgs"
+step = "orgs"
+label = "Orgs"
+path = "data"
+when = { field = "availablestats", op = "contains", value = "Orgs" }
+reduce = "count"
+fallback_path = "$"
+
+[[pairs]]
+id = "Users"
+step = "users"
+label = "Users"
+path = "data"
+when = { field = "availablestats", op = "contains", value = "Users" }
+reduce = "count"
+fallback_path = "$"

@@ -1,0 +1,137 @@
+{
+  "name": "UniFi",
+  "appid": "8cdba423d7bb49fad21662247750cd715f08cdc5",
+  "config": {
+    "username": "fixture",
+    "password": "pw",
+    "self_hosted": true,
+    "site": "fixture_1"
+  },
+  "test": [
+    {
+      "path": "/api/login",
+      "response": {
+        "meta": {
+          "rc": "ok"
+        }
+      },
+      "method": "POST",
+      "body": {
+        "username": "fixture",
+        "password": "pw"
+      },
+      "reply_headers": {
+        "set-cookie": "unifises=fixture; Path=/"
+      },
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api/s/fixture_1/stat/health",
+      "response": {
+        "meta": {
+          "rc": "ok"
+        },
+        "data": [
+          {
+            "subsystem": "wan",
+            "uptime_stats": {
+              "WAN": {
+                "availability": 99.42
+              }
+            }
+          },
+          {
+            "subsystem": "lan",
+            "num_user": 12
+          },
+          {
+            "subsystem": "wlan",
+            "num_user": 45,
+            "num_ap": 6,
+            "num_disconnected": 2
+          }
+        ]
+      },
+      "headers": {
+        "cookie": "unifises=fixture"
+      }
+    },
+    {
+      "path": "/logout",
+      "response": "",
+      "method": "POST",
+      "headers": {
+        "cookie": "unifises=fixture"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/login",
+      "response": {
+        "meta": {
+          "rc": "ok"
+        }
+      },
+      "method": "POST",
+      "body": {
+        "username": "fixture",
+        "password": "pw"
+      },
+      "reply_headers": {
+        "set-cookie": "unifises=fixture; Path=/"
+      },
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api/s/fixture_1/stat/health",
+      "response": {
+        "meta": {
+          "rc": "ok"
+        },
+        "data": [
+          {
+            "subsystem": "wan",
+            "uptime_stats": {
+              "WAN": {
+                "availability": 99.42
+              }
+            }
+          },
+          {
+            "subsystem": "lan",
+            "num_user": 12
+          },
+          {
+            "subsystem": "wlan",
+            "num_user": 45,
+            "num_ap": 6,
+            "num_disconnected": 2
+          }
+        ]
+      },
+      "headers": {
+        "cookie": "unifises=fixture"
+      }
+    },
+    {
+      "path": "/logout",
+      "response": "",
+      "method": "POST",
+      "headers": {
+        "cookie": "unifises=fixture"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "WAN": "99%",
+    "LAN": "12",
+    "WLAN": "45",
+    "AP/DC": "6/2"
+  }
+}

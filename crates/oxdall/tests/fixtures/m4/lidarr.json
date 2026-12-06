@@ -1,0 +1,43 @@
+{
+  "name": "Lidarr",
+  "appid": "c015fff30a3dc43f5987079c0142437e3e757fd0",
+  "config": {
+    "apikey": "key"
+  },
+  "test": [
+    {
+      "path": "/api/v1/system/status",
+      "response": {
+        "version": "2.0"
+      },
+      "query": {
+        "apikey": "key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v1/wanted/missing",
+      "response": {
+        "totalRecords": 8
+      },
+      "query": {
+        "apikey": "key"
+      }
+    },
+    {
+      "path": "/api/v1/queue",
+      "response": {
+        "totalRecords": 3
+      },
+      "query": {
+        "apikey": "key"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "Missing": "8",
+    "Queue": "3"
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "name": "UniFi",
+  "appid": "8cdba423d7bb49fad21662247750cd715f08cdc5",
+  "config": {
+    "username": "fixture",
+    "password": "pw",
+    "site": "fixture-2",
+    "totp_secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "self_hosted": true
+  },
+  "test": [
+    {
+      "path": "/api/login",
+      "response": {},
+      "method": "POST",
+      "body": {
+        "username": "fixture",
+        "password": "pw",
+        "token": "any-totp"
+      },
+      "status": 401,
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api/auth/login",
+      "response": {},
+      "method": "POST",
+      "body": {
+        "username": "fixture",
+        "password": "pw",
+        "token": "any-totp"
+      },
+      "reply_headers": {
+        "set-cookie": "TOKEN=fixture; Path=/",
+        "x-csrf-token": "token1"
+      },
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/proxy/network/api/s/fixture-2/stat/health",
+      "response": {
+        "meta": {
+          "rc": "ok"
+        },
+        "data": [
+          {
+            "subsystem": "wan",
+            "uptime_stats": {
+              "WAN": {
+                "availability": 99.42
+              }
+            }
+          },
+          {
+            "subsystem": "lan",
+            "num_user": 12
+          },
+          {
+            "subsystem": "wlan",
+            "num_user": 45,
+            "num_ap": 6,
+            "num_disconnected": 2
+          }
+        ]
+      },
+      "reply_headers": {
+        "x-csrf-token": "token2"
+      },
+      "headers": {
+        "cookie": "TOKEN=fixture",
+        "x-csrf-token": "token1"
+      }
+    },
+    {
+      "path": "/api/auth/logout",
+      "response": "",
+      "method": "POST",
+      "headers": {
+        "cookie": "TOKEN=fixture",
+        "x-csrf-token": "token2"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/login",
+      "response": {},
+      "method": "POST",
+      "body": {
+        "username": "fixture",
+        "password": "pw",
+        "token": "any-totp"
+      },
+      "status": 401,
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api/auth/login",
+      "response": {},
+      "method": "POST",
+      "body": {
+        "username": "fixture",
+        "password": "pw",
+        "token": "any-totp"
+      },
+      "reply_headers": {
+        "set-cookie": "TOKEN=fixture; Path=/",
+        "x-csrf-token": "token1"
+      },
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/proxy/network/api/s/fixture-2/stat/health",
+      "response": {
+        "meta": {
+          "rc": "ok"
+        },
+        "data": [
+          {
+            "subsystem": "wan",
+            "uptime_stats": {
+              "WAN": {
+                "availability": 99.42
+              }
+            }
+          },
+          {
+            "subsystem": "lan",
+            "num_user": 12
+          },
+          {
+            "subsystem": "wlan",
+            "num_user": 45,
+            "num_ap": 6,
+            "num_disconnected": 2
+          }
+        ]
+      },
+      "reply_headers": {
+        "x-csrf-token": "token2"
+      },
+      "headers": {
+        "cookie": "TOKEN=fixture",
+        "x-csrf-token": "token1"
+      }
+    },
+    {
+      "path": "/api/auth/logout",
+      "response": "",
+      "method": "POST",
+      "headers": {
+        "cookie": "TOKEN=fixture",
+        "x-csrf-token": "token2"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "WAN": "99%",
+    "LAN": "12",
+    "WLAN": "45",
+    "AP/DC": "6/2"
+  }
+}

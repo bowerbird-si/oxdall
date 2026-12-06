@@ -1,0 +1,80 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "8cdba423d7bb49fad21662247750cd715f08cdc5"
+name = "UniFi"
+root_path = true
+default_port = 443
+cookies = true
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[fields]]
+key = "site"
+label = "Site"
+kind = "segment"
+default = "default"
+
+[[fields]]
+key = "totp_secret"
+label = "TOTP secret (Base32)"
+kind = "secret"
+
+[[fields]]
+key = "totp_uri"
+label = "TOTP URI (SHA-1, 6 digits, 30 seconds)"
+kind = "secret"
+
+[[fields]]
+key = "self_hosted"
+label = "Prefer classic controller"
+kind = "checkbox"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[pairs]]
+id = "wan"
+step = "health"
+label = "WAN"
+path = "wan"
+suffix = "%"
+
+[[pairs]]
+id = "lan"
+step = "health"
+label = "LAN"
+path = "lan"
+
+[[pairs]]
+id = "wlan"
+step = "health"
+label = "WLAN"
+path = "wlan"
+
+[[pairs]]
+id = "ap"
+step = "health"
+label = "AP/DC"
+path = "ap"
+fraction = true
+denominator = [{ step = "health", path = "disconnected" }]

@@ -1,0 +1,51 @@
+{
+  "name": "Glances",
+  "appid": "8acd9f66ec707deda1345479909166aa1c31bdad",
+  "config": {
+    "availablestats": [
+      "CpuTotal",
+      "MemTotal",
+      "MemAvail",
+      "MemUsage"
+    ]
+  },
+  "test": [
+    {
+      "path": "/api/4/status",
+      "response": "{\"status\":\"ok\"}"
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/4/cpu/total",
+      "response": {
+        "total": 43
+      }
+    },
+    {
+      "path": "/api/4/mem/total",
+      "response": {
+        "total": 4294967296
+      }
+    },
+    {
+      "path": "/api/4/mem/available",
+      "response": {
+        "available": 3221225472
+      }
+    },
+    {
+      "path": "/api/4/mem/used",
+      "response": {
+        "used": 1073741824
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "CpuTotal": "43",
+    "MemTotal": "4 GB",
+    "MemAvail": "3 GB",
+    "MemUsage": "1 GB"
+  }
+}

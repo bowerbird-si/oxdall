@@ -1,0 +1,69 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "c106a4464d1b08d0e35edb92ddfabae6f9dc765f"
+name = "SpeedtestTracker"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[fields]]
+key = "availablestats"
+label = "Visible stats"
+kind = "multi_select"
+options = [{ value = "ping", label = "Ping" }, { value = "download", label = "Down" }, { value = "upload", label = "Up" }, { value = "created_at", label = "Time" }]
+
+[[poll]]
+id = "stats"
+path = "api/v1/results/latest/"
+auth = [{ type = "bearer", token = "apikey" }]
+check = { path = "data" }
+
+[[pairs]]
+id = "ping"
+step = "stats"
+label = "Ping"
+path = "data.ping"
+when = { field = "availablestats", op = "contains", value = "ping" }
+fallback = "N/A"
+suffix = " ms"
+
+[[pairs]]
+id = "download"
+step = "stats"
+label = "Down"
+path = "data.download"
+when = { field = "availablestats", op = "contains", value = "download" }
+fallback = "N/A"
+factor = 8e-06
+suffix = " Mbit/s"
+
+[[pairs]]
+id = "upload"
+step = "stats"
+label = "Up"
+path = "data.upload"
+when = { field = "availablestats", op = "contains", value = "upload" }
+fallback = "N/A"
+factor = 8e-06
+suffix = " Mbit/s"
+
+[[pairs]]
+id = "created_at"
+step = "stats"
+label = "Time"
+path = "data.created_at"
+when = { field = "availablestats", op = "contains", value = "created_at" }
+fallback = "N/A"
+format = "clock"

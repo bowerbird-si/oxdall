@@ -1,0 +1,56 @@
+{
+  "name": "TrueNASCORE",
+  "appid": "a1e408cd7144157cd6400993af4f68046bf77fd5",
+  "config": {
+    "apikey": "key",
+    "api_mode": "rest"
+  },
+  "test": [
+    {
+      "path": "/api/v2.0/core/ping",
+      "response": "\"pong\"",
+      "headers": {
+        "authorization": "Bearer key",
+        "content-type": "application/json"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v2.0/system/info",
+      "response": {
+        "uptime_seconds": 3700
+      },
+      "headers": {
+        "authorization": "Bearer key",
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api/v2.0/alert/list",
+      "response": [
+        {
+          "dismissed": false,
+          "level": "CRITICAL"
+        },
+        {
+          "dismissed": false,
+          "level": "NOTICE"
+        },
+        {
+          "dismissed": true,
+          "level": "CRITICAL"
+        }
+      ],
+      "headers": {
+        "authorization": "Bearer key",
+        "content-type": "application/json"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "Uptime": "1:01:40",
+    "Alerts": "2/1"
+  }
+}

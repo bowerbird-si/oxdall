@@ -1,0 +1,56 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "bc28bfa49a73fd2384cbecd6572ea72d0166aa28"
+name = "Deluge"
+cookies = true
+login_test_only = true
+active_metrics = [{ step = "stats", path = "result.filters.state", reduce = "first", sum_path = "[1]", filters = [{ path = "[0]", op = "filter_eq", value = "Active" }] }]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[login]
+id = "login"
+path = "json"
+method = "post"
+auth = [{ type = "static_header", name = "Accept-Encoding", value = "gzip" }]
+body = { type = "json_rpc", method = "auth.login", legacy = true, fields = ["password"] }
+check = { path = "result", equals = true }
+
+[[poll]]
+id = "stats"
+path = "json"
+auth = [{ type = "static_header", name = "Accept-Encoding", value = "gzip" }]
+method = "post"
+body = { type = "json_rpc", method = "web.update_ui", legacy = true, params = "[[\"none\"],{}]" }
+check = { path = "result.stats" }
+
+[[pairs]]
+id = "download"
+step = "stats"
+label = "Leech: {}"
+path = "result.stats.download_rate"
+format = "rate_bytes"
+fallback = 0
+label_count = { step = "stats", path = "result.filters.state", reduce = "first", sum_path = "[1]", filters = [{ path = "[0]", op = "filter_eq", value = "Downloading" }] }
+
+[[pairs]]
+id = "upload"
+step = "stats"
+label = "Seed: {}"
+path = "result.stats.upload_rate"
+format = "rate_bytes"
+fallback = 0
+label_count = { step = "stats", path = "result.filters.state", reduce = "first", sum_path = "[1]", filters = [{ path = "[0]", op = "filter_eq", value = "Seeding" }] }

@@ -1,0 +1,61 @@
+{
+  "name": "NginxProxyManager",
+  "appid": "cbfad988a16a9fbcc1812bc206afcc1f73dd36de",
+  "config": {
+    "email": "fixture",
+    "password": "pw"
+  },
+  "test": [
+    {
+      "path": "/api/tokens",
+      "response": {
+        "token": "session-token"
+      },
+      "method": "POST",
+      "body": {
+        "identity": "fixture",
+        "secret": "pw"
+      },
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api",
+      "response": {
+        "status": "OK"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/tokens",
+      "response": {
+        "token": "session-token"
+      },
+      "method": "POST",
+      "body": {
+        "identity": "fixture",
+        "secret": "pw"
+      },
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "path": "/api/reports/hosts",
+      "response": {
+        "proxy": 5,
+        "redirection": 2
+      },
+      "headers": {
+        "authorization": "Bearer session-token"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "Proxy Hosts": "5",
+    "Redirection Hosts": "2"
+  }
+}

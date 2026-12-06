@@ -1,0 +1,164 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "a83e2ce54bbef3bef63aa7f02b08dbda7fdae4c5"
+name = "Traefik"
+active_on = ["hr"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "fields"
+label = "Visible fields"
+kind = "select"
+options = [{ value = "E", label = "Everything" }, { value = "H", label = "HTTP only" }, { value = "T", label = "TCP only" }, { value = "R", label = "Routers" }, { value = "S", label = "Services" }]
+default = "E"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[test]]
+id = "test"
+path = "api/version"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+
+[[poll]]
+id = "hr"
+path = "api/http/routers"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+
+[[poll]]
+id = "hs"
+path = "api/http/services"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+
+[[poll]]
+id = "tr"
+path = "api/tcp/routers"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+
+[[poll]]
+id = "ts"
+path = "api/tcp/services"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+
+[[pairs]]
+id = "Ehr"
+step = "hr"
+label = "Routers"
+when = { field = "fields", op = "eq", value = "E" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+add = [{ step = "tr", reduce = "count", filters = [{ path = "status", op = "filter_eq", value = "enabled" }] }]
+denominator = [{ step = "hr", reduce = "count" }, { step = "tr", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Ehs"
+step = "hs"
+label = "Services"
+when = { field = "fields", op = "eq", value = "E" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+add = [{ step = "ts", reduce = "count", filters = [{ path = "status", op = "filter_eq", value = "enabled" }] }]
+denominator = [{ step = "hs", reduce = "count" }, { step = "ts", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Hhr"
+step = "hr"
+label = "Routers"
+when = { field = "fields", op = "eq", value = "H" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "hr", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Hhs"
+step = "hs"
+label = "Services"
+when = { field = "fields", op = "eq", value = "H" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "hs", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Ttr"
+step = "tr"
+label = "Routers"
+when = { field = "fields", op = "eq", value = "T" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "tr", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Tts"
+step = "ts"
+label = "Services"
+when = { field = "fields", op = "eq", value = "T" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "ts", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Rhr"
+step = "hr"
+label = "HTTP"
+when = { field = "fields", op = "eq", value = "R" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "hr", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Rtr"
+step = "tr"
+label = "TCP"
+when = { field = "fields", op = "eq", value = "R" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "tr", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Shs"
+step = "hs"
+label = "HTTP"
+when = { field = "fields", op = "eq", value = "S" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "hs", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "Sts"
+step = "ts"
+label = "TCP"
+when = { field = "fields", op = "eq", value = "S" }
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "enabled" }]
+denominator = [{ step = "ts", reduce = "count" }]
+fraction = true

@@ -1,0 +1,64 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "5c81a4f5ee23ebffa0724a22a040c54e6cb9d7c5"
+name = "HomeAssistant"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "token"
+label = "Access token"
+kind = "secret"
+
+[[fields]]
+key = "first_stat_label"
+label = "First stat title"
+kind = "text"
+
+[[fields]]
+key = "second_stat_label"
+label = "Second stat title"
+kind = "text"
+
+[[poll]]
+id = "first"
+path = "api/template"
+auth = [{ type = "bearer", token = "token" }]
+method = "post"
+response = "template"
+body = { type = "static_json", value = "{\"template\": \"{{ states.light | count }}\"}" }
+
+[[poll]]
+id = "second"
+path = "api/template"
+auth = [{ type = "bearer", token = "token" }]
+method = "post"
+response = "template"
+body = { type = "static_json", value = "{\"template\": \"{{ states.light | selectattr('state','equalto','on') | list | count }}\"}" }
+
+[[test]]
+id = "test"
+path = "api/"
+auth = [{ type = "bearer", token = "token" }]
+
+[[pairs]]
+id = "first"
+step = "first"
+label = "Total lights"
+format = "raw_text"
+label_field = "first_stat_label"
+
+[[pairs]]
+id = "second"
+step = "second"
+label = "Total lights On"
+format = "raw_text"
+label_field = "second_stat_label"

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{
@@ -11,10 +11,12 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::{
-    policy::{ConnectorError, MAX_BODY, POLL_TIMEOUT, Poll, Reply},
+    adapters,
+    policy::{ConnectorError, MAX_BODY, POLL_TIMEOUT, Poll, Reply, safe_segment},
+    responses,
     spec::{
-        self, AppSpec, Auth, Body, Capture, Condition, ConditionOp, Config, FilterOp, Format, Reduce, Step,
-        text,
+        self, AppSpec, Auth, Body, Capture, Condition, ConditionOp, Config, Filter, FilterOp, Format, Metric,
+        Reduce, Step, text,
     },
 };
 
@@ -36,6 +38,8 @@ pub(crate) struct StatTile {
     pub status: Status,
     pub pairs: Vec<StatPair>,
 }
+
+const MAX_FANOUT: usize = 16;
 
 pub(crate) enum Data {
     Json(Value),
@@ -68,14 +72,24 @@ pub(crate) async fn run(
     };
     let deadline = tokio::time::Instant::now() + POLL_TIMEOUT;
     tokio::time::timeout_at(deadline, async {
+        if let Some(results) = adapters::run(&spec.appid, &mut poll, config, testing, deadline).await? {
+            return Ok(render(spec, config, results));
+        }
         let mut token = None;
         let mut results = BTreeMap::new();
         if let Some(login) = &spec.login
             && applies(login.when.as_ref(), config)
         {
-            let (data, captured) = call(&mut poll, login, config, None).await?;
+            let (data, captured) = call(&mut poll, login, config, None, None).await?;
             token = captured;
             results.insert(login.id.as_str(), data);
+        }
+        if testing && spec.login_test_only {
+            return if results.is_empty() {
+                Err(ConnectorError::Login)
+            } else {
+                Ok(render(spec, config, results))
+            };
         }
         let steps = if testing && !spec.test.is_empty() {
             &spec.test
@@ -97,7 +111,7 @@ pub(crate) async fn run(
             && applies(logout.when.as_ref(), config)
             && token.is_some()
         {
-            let _ = call(&mut poll, logout, config, token.as_deref()).await;
+            let _ = call(&mut poll, logout, config, token.as_deref(), None).await;
         }
         result?;
         if testing && results.is_empty() {
@@ -117,7 +131,41 @@ async fn sequence<'a>(
     results: &mut BTreeMap<&'a str, Data>,
 ) -> Result<(), ConnectorError> {
     for step in steps.iter().filter(|s| applies(s.when.as_ref(), config)) {
-        results.insert(&step.id, call(poll, step, config, token).await?.0);
+        let data = if let Some(fanout) = &step.fanout {
+            let list = results
+                .get(fanout.source.as_str())
+                .and_then(|d| d.get(&fanout.list));
+            let configured = fanout.configured.as_deref().and_then(|key| text(config.get(key)));
+            let candidates: Box<dyn Iterator<Item = &str> + Send> =
+                if let Some(list) = configured.filter(|s| !s.trim().is_empty()) {
+                    Box::new(list.split(',').map(str::trim))
+                } else {
+                    Box::new(
+                        list.as_ref()
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|row| at(row, &fanout.identifier).and_then(Value::as_str)),
+                    )
+                };
+            let mut seen = BTreeSet::new();
+            let mut rows = Vec::new();
+            for segment in candidates
+                .filter(|s| safe_segment(s) && seen.insert(*s))
+                .take(MAX_FANOUT)
+            {
+                let (data, _) = call(poll, step, config, token, Some(segment)).await?;
+                match data.get(&fanout.collect) {
+                    Some(Value::Array(items)) => rows.extend(items),
+                    Some(item) if !item.is_null() => rows.push(item),
+                    _ => {}
+                }
+            }
+            Data::Json(Value::Array(rows))
+        } else {
+            call(poll, step, config, token, None).await?.0
+        };
+        results.insert(&step.id, data);
     }
     Ok(())
 }
@@ -127,13 +175,22 @@ async fn call(
     step: &Step,
     config: &Config,
     token: Option<&str>,
+    segment: Option<&str>,
 ) -> Result<(Data, Option<String>), ConnectorError> {
     let mut path = step.path.clone();
     if let Some((prefix, placeholder)) = step.path.split_once('{') {
         let (field, tail) = placeholder.split_once('}').ok_or(ConnectorError::Destination)?;
-        let value = scalar(config.get(field))
-            .and_then(|v| v.parse::<u32>().ok())
-            .ok_or(ConnectorError::Destination)?;
+        let value = if field == "segment" {
+            segment.map(str::to_owned)
+        } else if let Some(key) = field.strip_suffix(":segment") {
+            scalar(config.get(key))
+        } else {
+            scalar(config.get(field))
+                .and_then(|v| v.parse::<u32>().ok())
+                .map(|v| v.to_string())
+        }
+        .filter(|v| safe_segment(v))
+        .ok_or(ConnectorError::Destination)?;
         path = format!("{prefix}{value}{tail}");
     }
     let mut url = poll.base.join(&path).map_err(|_| ConnectorError::Destination)?;
@@ -148,6 +205,19 @@ async fn call(
     }
     for auth in &step.auth {
         match auth {
+            Auth::StaticHeader { name, value } => insert(&mut headers, name, value)?,
+            Auth::JoinedHeader {
+                name,
+                prefix,
+                fields,
+                separator,
+            } => {
+                let parts = fields
+                    .iter()
+                    .map(|field| required(config, field))
+                    .collect::<Result<Vec<_>, _>>()?;
+                insert(&mut headers, name, &format!("{prefix}{}", parts.join(separator)))?;
+            }
             Auth::Header {
                 name,
                 field,
@@ -253,7 +323,7 @@ async fn call(
     Ok((data, captured))
 }
 
-fn trusted_header<'a>(reply: &'a Reply, name: &str) -> Result<&'a str, ConnectorError> {
+pub(super) fn trusted_header<'a>(reply: &'a Reply, name: &str) -> Result<&'a str, ConnectorError> {
     if !reply.same_origin {
         return Err(ConnectorError::Destination);
     }
@@ -265,13 +335,13 @@ fn trusted_header<'a>(reply: &'a Reply, name: &str) -> Result<&'a str, Connector
         .ok_or(ConnectorError::Login)
 }
 
-fn required<'a>(config: &'a Config, field: &str) -> Result<&'a str, ConnectorError> {
+pub(super) fn required<'a>(config: &'a Config, field: &str) -> Result<&'a str, ConnectorError> {
     text(config.get(field))
         .filter(|v| !v.is_empty())
         .ok_or(ConnectorError::Login)
 }
 
-fn insert(headers: &mut HeaderMap, name: &str, value: &str) -> Result<(), ConnectorError> {
+pub(super) fn insert(headers: &mut HeaderMap, name: &str, value: &str) -> Result<(), ConnectorError> {
     let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| ConnectorError::Request)?;
     let mut value = HeaderValue::from_str(value).map_err(|_| ConnectorError::Login)?;
     value.set_sensitive(true);
@@ -314,9 +384,92 @@ fn request_body(
             ("application/json", Value::Object(object).to_string().into_bytes())
         }
         Body::StaticJson { value } => ("application/json", value.as_bytes().to_vec()),
+        Body::JsonRpc {
+            method,
+            params,
+            fields,
+            legacy,
+        } => {
+            let mut args: Vec<Value> = params
+                .as_deref()
+                .map_or_else(|| Ok(Vec::new()), serde_json::from_str)
+                .map_err(|_| ConnectorError::Request)?;
+            for field in fields {
+                args.push(json!(required(config, field)?));
+            }
+            let mut rpc = json!({"method": method, "params": args, "id": 1});
+            if !legacy {
+                rpc["jsonrpc"] = json!("2.0");
+            }
+            ("application/json", rpc.to_string().into_bytes())
+        }
+        Body::XmlRpc { method, fields } => {
+            let mut xml = format!(
+                "<methodCall><methodName>{}</methodName><params>",
+                xml_escape(method)
+            );
+            for field in fields {
+                let value = xml_escape(required(config, field)?);
+                xml.push_str(&format!("<param><value><string>{value}</string></value></param>"));
+            }
+            xml.push_str("</params></methodCall>");
+            ("text/xml; charset=utf-8", xml.into_bytes())
+        }
+        Body::Graphql { query, variables } => {
+            let mut vars = Config::new();
+            for key in variables {
+                let (out, field) = key.split_once('=').unwrap_or((key, key));
+                vars.insert(out.into(), json!(required(config, field)?));
+            }
+            (
+                "application/json",
+                json!({"query":query,"variables":vars}).to_string().into_bytes(),
+            )
+        }
+        Body::Soap {
+            action,
+            namespace,
+            operation,
+            fields,
+        } => {
+            insert(headers, "soapaction", &format!(r#""{action}""#))?;
+            let operation = xml_name(operation)?;
+            let namespace = xml_escape(namespace);
+            let mut xml = format!(
+                r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><m:{operation} xmlns:m="{namespace}">"#
+            );
+            for key in fields {
+                let (out, field) = key.split_once('=').unwrap_or((key, key));
+                let name = xml_name(out)?;
+                let value = xml_escape(required(config, field)?);
+                xml.push_str(&format!("<m:{name}>{value}</m:{name}>"));
+            }
+            xml.push_str(&format!("</m:{operation}></s:Body></s:Envelope>"));
+            ("text/xml; charset=utf-8", xml.into_bytes())
+        }
     };
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
     Ok(bytes)
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn xml_name(s: &str) -> Result<&str, ConnectorError> {
+    if safe_segment(s)
+        && s.as_bytes()
+            .first()
+            .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+    {
+        Ok(s)
+    } else {
+        Err(ConnectorError::Request)
+    }
 }
 
 pub(crate) fn decode(bytes: &[u8], kind: &spec::ResponseType) -> Result<Data, ConnectorError> {
@@ -330,11 +483,26 @@ pub(crate) fn decode(bytes: &[u8], kind: &spec::ResponseType) -> Result<Data, Co
         spec::ResponseType::Text => Data::Json(json!(
             std::str::from_utf8(bytes).map_err(|_| ConnectorError::Response)?
         )),
-        spec::ResponseType::Xml => {
+        spec::ResponseType::Xml | spec::ResponseType::XmlRpc | spec::ResponseType::Soap => {
             let xml = std::str::from_utf8(bytes).map_err(|_| ConnectorError::Response)?;
-            xml_doc(xml).ok_or(ConnectorError::Response)?;
-            Data::Xml(xml.to_owned())
+            let doc = xml_doc(xml).ok_or(ConnectorError::Response)?;
+            match kind {
+                spec::ResponseType::XmlRpc => Data::Json(responses::xml_rpc(&doc)?),
+                spec::ResponseType::Soap => {
+                    responses::soap(&doc)?;
+                    Data::Xml(xml.to_owned())
+                }
+                _ => Data::Xml(xml.to_owned()),
+            }
         }
+        spec::ResponseType::Prometheus => Data::Json(responses::prometheus(
+            std::str::from_utf8(bytes).map_err(|_| ConnectorError::Response)?,
+        )?),
+        spec::ResponseType::Template => Data::Json(json!(
+            std::str::from_utf8(bytes)
+                .map_err(|_| ConnectorError::Response)?
+                .trim()
+        )),
         spec::ResponseType::Empty => Data::Json(Value::Null),
     })
 }
@@ -366,6 +534,9 @@ fn applies(condition: Option<&Condition>, config: &Config) -> bool {
 // Bounded child paths only: dotted keys, optional '$' root, and numeric array indexes.
 fn at<'a>(mut value: &'a Value, path: &str) -> Option<&'a Value> {
     let path = path.strip_prefix('$').unwrap_or(path).trim_start_matches('.');
+    if let Some(pointer) = path.strip_prefix('#') {
+        return value.pointer(pointer);
+    }
     for part in path.split(['.', '[', ']']).filter(|p| !p.is_empty()) {
         value = if value.is_array() {
             value.get(part.parse::<usize>().ok()?)?
@@ -428,10 +599,18 @@ fn render(spec: &AppSpec, config: &Config, results: BTreeMap<&str, Data>) -> Sta
             results
                 .get(active.step.as_str())
                 .and_then(|d| d.get(&active.path))
-                .as_ref()
-                .and_then(num)
-                .is_some_and(|v| v > 0.0)
+                .is_some_and(|v| {
+                    if active.exists {
+                        !v.is_null()
+                    } else {
+                        num(&v).is_some_and(|n| n > 0.0)
+                    }
+                })
         });
+    active |= spec
+        .active_metrics
+        .iter()
+        .any(|metric| metric_value(metric, &results).is_some_and(|v| v > 0.0));
     let mut pairs = Vec::new();
     for pair in spec.pairs.iter().filter(|p| applies(p.when.as_ref(), config)) {
         let Some(data) = results.get(pair.step.as_str()) else {
@@ -446,58 +625,79 @@ fn render(spec: &AppSpec, config: &Config, results: BTreeMap<&str, Data>) -> Sta
                 value.as_str()
             })
             .unwrap_or(&pair.path);
-        let mut value = data.get(path);
-        if let Some(reduce) = &pair.reduce {
-            value = value.map(|value| {
-                let Some(rows) = value.as_array() else {
-                    return value;
-                };
-                let rows = rows.iter().filter(|row| {
-                    pair.filters.iter().all(|f| {
-                        let Some(v) = at(row, &f.path) else { return false };
-                        let matches = equal(v, &f.value);
-                        match f.op {
-                            FilterOp::FilterEq => matches,
-                            FilterOp::FilterNe => !matches,
-                        }
-                    })
-                });
-                match reduce {
-                    Reduce::Count => json!(rows.count()),
-                    Reduce::Sum | Reduce::FirstSnapshotSum => json!(
-                        rows.filter_map(|row| {
-                            let row = if matches!(reduce, Reduce::FirstSnapshotSum) {
-                                at(row, "Snapshots[0]")?
-                            } else {
-                                row
-                            };
-                            let value = at(row, pair.sum_path.as_deref().unwrap_or(""))?;
-                            num(value)
-                        })
-                        .sum::<f64>()
-                    ),
-                }
-            });
-        }
-        let Some(value) = value.filter(|v| !v.is_null()).or_else(|| pair.fallback.clone()) else {
+        let Some(value) = extract(
+            data,
+            path,
+            pair.reduce.as_ref(),
+            &pair.filters,
+            pair.sum_path.as_deref(),
+        )
+        .filter(|v| !v.is_null())
+        .or_else(|| {
+            extract(
+                data,
+                pair.fallback_path.as_deref()?,
+                pair.reduce.as_ref(),
+                &pair.filters,
+                pair.sum_path.as_deref(),
+            )
+        })
+        .or_else(|| pair.fallback.clone()) else {
             continue;
         };
+        let eval = |metric: &Metric| metric_value(metric, &results);
+        let denominator = pair.denominator.iter().filter_map(eval).sum::<f64>();
         let number = num(&value)
+            .map(|v| v + pair.add.iter().filter_map(eval).sum::<f64>())
+            .map(|v| {
+                if !pair.denominator.is_empty() && !pair.fraction {
+                    if denominator == 0.0 { 0.0 } else { v / denominator }
+                } else {
+                    v
+                }
+            })
             .map(|v| v * pair.factor.unwrap_or(1.0) + pair.offset.unwrap_or_default())
             .filter(|v| v.is_finite());
         active |= number.is_some_and(|v| v > 0.0) && spec.active_when.contains(&pair.id);
-        let label = pair
-            .label_path
-            .as_deref()
-            .and_then(|p| scalar(data.get(p).as_ref()))
+        let mut label = pair
+            .label_field
+            .as_ref()
+            .and_then(|key| text(config.get(key)))
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .or_else(|| {
+                pair.label_path
+                    .as_deref()
+                    .and_then(|p| scalar(data.get(p).as_ref()))
+            })
             .unwrap_or_else(|| pair.label.clone());
-        let formatted = if matches!(pair.format, Format::RawText) {
-            scalar(Some(&value)).unwrap_or_default()
-        } else if let Some(v) = number {
-            format_number(&pair.format, v)
-        } else {
-            continue;
+        if let Some(metric) = &pair.label_count {
+            label = label.replace("{}", &grouped(eval(metric).unwrap_or_default()));
+        }
+        let mut formatted = match (&pair.format, number) {
+            (Format::RawText, _) => scalar(Some(&value)).unwrap_or_default(),
+            (Format::Clock, _) => text(Some(&value))
+                .and_then(|s| s.get(..19))
+                .and_then(|s| {
+                    time::PrimitiveDateTime::parse(
+                        s,
+                        &time::macros::format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]"),
+                    )
+                    .ok()
+                })
+                .map_or_else(|| "N/A".into(), |t| format!("{:02}:{:02}", t.hour(), t.minute())),
+            (_, Some(v)) => format_number(&pair.format, v),
+            (_, None) if value.as_str() == Some("N/A") => "N/A".into(),
+            _ => continue,
         };
+        if pair.fraction {
+            formatted.push_str(&format!("/{}", grouped(denominator)));
+        }
+        if let Some(suffix) = &pair.suffix
+            && formatted != "N/A"
+        {
+            formatted.push_str(suffix);
+        }
         pairs.push(StatPair {
             label: label.chars().take(128).collect(),
             value: formatted.chars().take(256).collect(),
@@ -509,9 +709,89 @@ fn render(spec: &AppSpec, config: &Config, results: BTreeMap<&str, Data>) -> Sta
     }
 }
 
+fn metric_value(metric: &Metric, results: &BTreeMap<&str, Data>) -> Option<f64> {
+    extract(
+        results.get(metric.step.as_str())?,
+        &metric.path,
+        metric.reduce.as_ref(),
+        &metric.filters,
+        metric.sum_path.as_deref(),
+    )
+    .as_ref()
+    .and_then(num)
+}
+
+fn extract(
+    data: &Data,
+    path: &str,
+    reduce: Option<&Reduce>,
+    filters: &[Filter],
+    sum_path: Option<&str>,
+) -> Option<Value> {
+    let value = data.get(path)?;
+    let Some(reduce) = reduce else { return Some(value) };
+    let Some(array) = value.as_array() else {
+        // Some API versions return a pre-reduced scalar instead of a list.
+        return (matches!(reduce, Reduce::Sum) && sum_path.is_none() && filters.is_empty()).then_some(value);
+    };
+    let mut rows = array.iter().filter(|row| {
+        filters.iter().all(|f| {
+            let Some(found) = at(row, &f.path) else {
+                return false;
+            };
+            let matches = equal(found, &f.value);
+            match f.op {
+                FilterOp::FilterEq => matches,
+                FilterOp::FilterNe => !matches,
+            }
+        })
+    });
+    let field = sum_path.unwrap_or("");
+    Some(match reduce {
+        Reduce::Count => json!(rows.count()),
+        Reduce::First => at(rows.next()?, field)?.clone(),
+        Reduce::Average | Reduce::Sum | Reduce::FirstSnapshotSum => {
+            let (sum, n) = rows
+                .filter_map(|row| {
+                    let row = if matches!(reduce, Reduce::FirstSnapshotSum) {
+                        at(row, "Snapshots[0]")?
+                    } else {
+                        row
+                    };
+                    num(at(row, field)?)
+                })
+                .fold((0.0, 0), |(sum, n), v| (sum + v, n + 1));
+            json!(if matches!(reduce, Reduce::Average) && n > 0 {
+                sum / f64::from(n)
+            } else {
+                sum
+            })
+        }
+    })
+}
+
 fn format_number(format: &Format, value: f64) -> String {
     match format {
-        Format::Number | Format::RawText => grouped(value),
+        Format::Number | Format::RawText | Format::Clock => grouped(value),
+        Format::GibDecimal => {
+            let gb = value / 1_073_741_824.0;
+            let number = format!("{gb:.2}");
+            format!("{} GB", number.trim_end_matches('0').trim_end_matches('.'))
+        }
+        Format::Decimal => format!("{value:.1}"),
+        Format::Uptime => {
+            let seconds = value as u64;
+            if seconds < 86400 {
+                format_number(&Format::Duration, value)
+            } else {
+                format!(
+                    "{}d {}:{:02}",
+                    seconds / 86400,
+                    seconds / 3600 % 24,
+                    seconds / 60 % 60
+                )
+            }
+        }
         Format::Bytes | Format::RateBytes => {
             let units = ["B", "kB", "MB", "GB", "TB", "PB"];
             let mut n = value;
@@ -575,4 +855,63 @@ fn grouped(value: f64) -> String {
         out.push(c);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn structured_protocol_bodies_keep_field_values_as_data() {
+        let field = "a<>&\"'}";
+        let config = json!({"value":field}).as_object().cloned().unwrap();
+        let base = Url::parse("https://example.test/").unwrap();
+        let mut headers = HeaderMap::new();
+        let mut encode = |body| {
+            let bytes = request_body(&body, &base, &config, None, &mut headers).unwrap();
+            String::from_utf8(bytes).unwrap()
+        };
+        let json = |body: &str| serde_json::from_str::<Value>(body).unwrap();
+        let rpc = encode(Body::JsonRpc {
+            method: "fixture.status".into(),
+            params: Some("[true]".into()),
+            fields: vec!["value".into()],
+            legacy: false,
+        });
+        assert_eq!(
+            json(&rpc),
+            json!({"jsonrpc":"2.0","id":1,"method":"fixture.status","params":[true,field]})
+        );
+
+        let query = "query Status($filter: String!) { status(filter: $filter) }";
+        let graphql = encode(Body::Graphql {
+            query: query.into(),
+            variables: vec!["filter=value".into()],
+        });
+        assert_eq!(
+            json(&graphql),
+            json!({"query":query,"variables":{"filter":field}})
+        );
+
+        let xml = encode(Body::XmlRpc {
+            method: "fixture.status".into(),
+            fields: vec!["value".into()],
+        });
+        assert_eq!(
+            xml_at(&xml, "methodCall/params/param/value/string").as_deref(),
+            Some(field)
+        );
+
+        let soap = encode(Body::Soap {
+            action: "urn:fixture#Status".into(),
+            namespace: "urn:fixture".into(),
+            operation: "Status".into(),
+            fields: vec!["Filter=value".into()],
+        });
+        assert_eq!(
+            xml_at(&soap, "Envelope/Body/Status/Filter").as_deref(),
+            Some(field)
+        );
+        assert_eq!(headers["soapaction"], r#""urn:fixture#Status""#);
+    }
 }

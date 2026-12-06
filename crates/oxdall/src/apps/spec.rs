@@ -32,6 +32,24 @@ const SPECS: &[&str] = embedded![
     "adguardhome",
     "portainer",
     "immich",
+    "lidarr",
+    "emby",
+    "nzbget",
+    "deluge",
+    "nextcloud",
+    "nginxproxymanager",
+    "traefik",
+    "paperlessngx",
+    "glances",
+    "netdata",
+    "gitea",
+    "speedtesttracker",
+    "homeassistant",
+    "uptimekuma",
+    "proxmox",
+    "truenascore",
+    "truenasscale",
+    "unifi",
 ];
 
 #[derive(Default)]
@@ -50,7 +68,7 @@ impl Specs {
                 .get(&spec.appid)
                 .is_some_and(|app| app.enhanced && app.class == spec.name)
                 || !names.insert(spec.name.clone())
-                || spec.poll.is_empty()
+                || (spec.poll.is_empty() && !super::adapters::supports(&spec.appid))
                 || spec.poll.len() > 4
                 || spec.test.len() > 4
                 || specs.insert(spec.appid.clone(), spec).is_some()
@@ -82,10 +100,13 @@ pub(crate) struct AppSpec {
     #[serde(default)]
     pub cookies: bool,
     pub fields: Vec<Field>,
+    #[serde(default)]
     pub poll: Vec<Step>,
     #[serde(default)]
     pub test: Vec<Step>,
     pub login: Option<Step>,
+    #[serde(default)]
+    pub login_test_only: bool,
     pub logout: Option<Step>,
     #[serde(default)]
     pub pairs: Vec<Pair>,
@@ -95,6 +116,8 @@ pub(crate) struct AppSpec {
     pub active_on: Vec<String>,
     #[serde(default)]
     pub active_values: Vec<ActiveValue>,
+    #[serde(default)]
+    pub active_metrics: Vec<Metric>,
 }
 
 impl AppSpec {
@@ -156,6 +179,7 @@ impl Field {
                     || matches!(value.to_string().as_str(), "0" | "1" | "null")
                     || matches!(value.as_str(), Some("0" | "1" | "true" | "false" | "on" | ""))
             }
+            FieldType::Segment => value.as_str().is_some_and(policy::safe_segment),
             FieldType::Integer => {
                 text(Some(value)).is_some_and(|s| s.is_empty() || s.parse::<u32>().is_ok())
                     || value.as_u64().is_some_and(|v| v <= u64::from(u32::MAX))
@@ -178,6 +202,7 @@ struct OptionField {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum FieldType {
     Text,
+    Segment,
     Url,
     Secret,
     Integer,
@@ -190,7 +215,7 @@ pub(crate) enum FieldType {
 impl FieldType {
     fn input_type(self) -> &'static str {
         match self {
-            Self::Text | Self::Select | Self::MultiSelect => "text",
+            Self::Text | Self::Segment | Self::Select | Self::MultiSelect => "text",
             Self::Url => "url",
             Self::Secret => "password",
             Self::Integer => "number",
@@ -216,6 +241,17 @@ pub(crate) struct Step {
     pub challenge_header: Option<String>,
     pub capture: Option<Capture>,
     pub check: Option<Check>,
+    pub fanout: Option<Fanout>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fanout {
+    pub source: String,
+    pub list: String,
+    pub identifier: String,
+    pub configured: Option<String>,
+    pub collect: String,
 }
 
 #[derive(Default, Deserialize)]
@@ -233,7 +269,11 @@ pub(crate) enum ResponseType {
     #[default]
     Json,
     Xml,
+    XmlRpc,
+    Soap,
+    Prometheus,
     Text,
+    Template,
     Empty,
 }
 
@@ -259,6 +299,16 @@ pub(crate) enum ConditionOp {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, tag = "type", rename_all = "snake_case")]
 pub(crate) enum Auth {
+    StaticHeader {
+        name: String,
+        value: String,
+    },
+    JoinedHeader {
+        name: String,
+        prefix: String,
+        fields: Vec<String>,
+        separator: String,
+    },
     Header {
         name: String,
         field: String,
@@ -304,6 +354,31 @@ pub(crate) enum Body {
     StaticJson {
         value: String,
     },
+    JsonRpc {
+        method: String,
+        params: Option<String>,
+        #[serde(default)]
+        fields: Vec<String>,
+        #[serde(default)]
+        legacy: bool,
+    },
+    XmlRpc {
+        method: String,
+        #[serde(default)]
+        fields: Vec<String>,
+    },
+    Graphql {
+        query: String,
+        #[serde(default)]
+        variables: Vec<String>,
+    },
+    Soap {
+        action: String,
+        namespace: String,
+        operation: String,
+        #[serde(default)]
+        fields: Vec<String>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -328,6 +403,8 @@ pub(crate) struct Check {
 pub(crate) struct ActiveValue {
     pub step: String,
     pub path: String,
+    #[serde(default)]
+    pub exists: bool,
 }
 
 #[derive(Deserialize)]
@@ -338,8 +415,18 @@ pub(crate) struct Pair {
     #[serde(default)]
     pub path: String,
     pub path_field: Option<String>,
+    pub fallback_path: Option<String>,
     pub label: String,
     pub label_path: Option<String>,
+    pub label_field: Option<String>,
+    pub label_count: Option<Metric>,
+    #[serde(default)]
+    pub add: Vec<Metric>,
+    #[serde(default)]
+    pub denominator: Vec<Metric>,
+    #[serde(default)]
+    pub fraction: bool,
+    pub suffix: Option<String>,
     pub when: Option<Condition>,
     #[serde(default)]
     pub filters: Vec<Filter>,
@@ -350,6 +437,18 @@ pub(crate) struct Pair {
     pub fallback: Option<Value>,
     #[serde(default)]
     pub format: Format,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Metric {
+    pub step: String,
+    #[serde(default)]
+    pub path: String,
+    pub reduce: Option<Reduce>,
+    pub sum_path: Option<String>,
+    #[serde(default)]
+    pub filters: Vec<Filter>,
 }
 
 #[derive(Deserialize)]
@@ -371,6 +470,8 @@ pub(crate) enum FilterOp {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Reduce {
     Count,
+    First,
+    Average,
     Sum,
     FirstSnapshotSum,
 }
@@ -385,6 +486,10 @@ pub(crate) enum Format {
     Gib,
     Duration,
     Percent,
+    Decimal,
+    GibDecimal,
+    Uptime,
+    Clock,
     RawText,
     Compact,
 }

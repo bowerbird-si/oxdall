@@ -1,0 +1,30 @@
+{
+  "name": "UptimeKuma",
+  "appid": "366c6646eedab83cc4b349f198424d2291cbfa76",
+  "config": {
+    "apikey": "key"
+  },
+  "test": [
+    {
+      "path": "/metrics",
+      "response": "# TYPE monitor_status gauge\nmonitor_status{monitor_name=\"one with \\\"quotes\\\" and } braces\"} 1 1730000010000\nmonitor_status{monitor_name=\"other\\nline\"} 0\nmonitor_status{monitor_name=\"waiting\"} 2\nmonitor_status_aux{ignored=\"yes\"} 1\n",
+      "headers": {
+        "authorization": "Basic OmtleQ=="
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/metrics",
+      "response": "# TYPE monitor_status gauge\nmonitor_status{monitor_name=\"one with \\\"quotes\\\" and } braces\"} 1 1730000010000\nmonitor_status{monitor_name=\"other\\nline\"} 0\nmonitor_status{monitor_name=\"waiting\"} 2\nmonitor_status_aux{ignored=\"yes\"} 1\n",
+      "headers": {
+        "authorization": "Basic OmtleQ=="
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "Up": "1",
+    "Down": "1"
+  }
+}

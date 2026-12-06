@@ -1,0 +1,36 @@
+{
+  "name": "PaperlessNgx",
+  "appid": "23e9c842d2423902706ae92996554f6fbd92c502",
+  "config": {
+    "apikey": "key"
+  },
+  "test": [
+    {
+      "path": "/api/documents/",
+      "response": {
+        "count": 32,
+        "results": []
+      },
+      "headers": {
+        "authorization": "Token key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/statistics/",
+      "response": {
+        "documents_total": 32,
+        "documents_inbox": 6
+      },
+      "headers": {
+        "authorization": "Token key"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "Documents": "32",
+    "Inbox": "6"
+  }
+}

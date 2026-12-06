@@ -1,0 +1,50 @@
+{
+  "name": "HomeAssistant",
+  "appid": "5c81a4f5ee23ebffa0724a22a040c54e6cb9d7c5",
+  "config": {
+    "token": "key",
+    "first_stat_label": "<Lights>"
+  },
+  "test": [
+    {
+      "path": "/api/",
+      "response": {
+        "message": "API running."
+      },
+      "headers": {
+        "authorization": "Bearer key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/template",
+      "response": " 24\n",
+      "method": "POST",
+      "body": {
+        "template": "{{ states.light | count }}"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "authorization": "Bearer key"
+      }
+    },
+    {
+      "path": "/api/template",
+      "response": " <script>6</script>\n",
+      "method": "POST",
+      "body": {
+        "template": "{{ states.light | selectattr('state','equalto','on') | list | count }}"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "authorization": "Bearer key"
+      }
+    }
+  ],
+  "status": "inactive",
+  "labels": {
+    "&lt;Lights&gt;": "24",
+    "Total lights On": "&lt;script&gt;6&lt;/script&gt;"
+  }
+}

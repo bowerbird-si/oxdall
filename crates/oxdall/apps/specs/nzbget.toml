@@ -1,0 +1,46 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "31a7b1d936c4e8503bb446e5ff8ada669d1846bd"
+name = "Nzbget"
+active_when = ["queue", "speed"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[poll]]
+id = "stats"
+path = "jsonrpc/status"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+check = { path = "result" }
+
+[[pairs]]
+id = "queue"
+step = "stats"
+label = "Queue"
+path = "result.RemainingSizeMB"
+factor = 1000000
+format = "bytes"
+
+[[pairs]]
+id = "speed"
+step = "stats"
+label = "Speed"
+path = "result.DownloadRate"
+format = "rate_bytes"

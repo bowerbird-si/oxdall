@@ -1,0 +1,86 @@
+{
+  "name": "Traefik",
+  "appid": "a83e2ce54bbef3bef63aa7f02b08dbda7fdae4c5",
+  "config": {
+    "username": "fixture",
+    "password": "pw",
+    "fields": "E"
+  },
+  "test": [
+    {
+      "path": "/api/version",
+      "response": {
+        "Version": "3"
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/http/routers",
+      "response": [
+        {
+          "status": "enabled"
+        },
+        {
+          "status": "disabled"
+        },
+        {
+          "status": "disabled"
+        }
+      ],
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    },
+    {
+      "path": "/api/http/services",
+      "response": [
+        {
+          "status": "enabled"
+        },
+        {
+          "status": "enabled"
+        },
+        {
+          "status": "disabled"
+        }
+      ],
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    },
+    {
+      "path": "/api/tcp/routers",
+      "response": [
+        {
+          "status": "enabled"
+        },
+        {
+          "status": "enabled"
+        }
+      ],
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    },
+    {
+      "path": "/api/tcp/services",
+      "response": [
+        {
+          "status": "enabled"
+        }
+      ],
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "Routers": "3/5",
+    "Services": "3/4"
+  }
+}

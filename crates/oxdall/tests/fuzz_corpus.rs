@@ -4,9 +4,10 @@
 use std::{fs, path::Path};
 
 use oxdall::parsers::{
-    check_destination_ip, extract_connector_response, generate_geometric_svg, inspect_nginx_dir,
-    is_allowed_http_url, parse_autocomplete_response, parse_connector_spec_toml, parse_htpasswd,
-    sanitize_svg, validate_connector_destination, validate_import_json,
+    check_destination_ip, extract_connector_response, extract_typed_connector_response,
+    generate_geometric_svg, inspect_nginx_dir, is_allowed_http_url, parse_autocomplete_response,
+    parse_connector_spec_toml, parse_htpasswd, sanitize_svg, validate_connector_destination,
+    validate_import_json,
 };
 
 fn corpus_files(target: &str) -> Vec<(String, Vec<u8>)> {
@@ -145,6 +146,34 @@ fn connector_and_autocomplete_use_live_extractors() {
             vec![]
         };
         assert_eq!(parse_autocomplete_response(provider, &bytes), expected, "{name}");
+    }
+}
+
+#[test]
+fn replay_m4_connector_decoders() {
+    use serde_json::json;
+
+    for (name, bytes) in corpus_files("connector_responses") {
+        let (kind, path, expected) = match name.as_str() {
+            "prometheus.txt" => (
+                "prometheus",
+                "monitor_status[0].labels.monitor_name",
+                Some(json!("test } \"name\"")),
+            ),
+            "prometheus_invalid.txt" => ("prometheus", "$", None),
+            "xml_rpc.xml" => ("xml_rpc", "counts[0].up", Some(json!(7))),
+            "xml_rpc_fault.xml" => ("xml_rpc", "$", None),
+            "soap.xml" => ("soap", "/Envelope/Body/Status/Count", Some(json!("12"))),
+            "soap_fault.xml" | "soap_dtd.xml" => ("soap", "$", None),
+            "template.txt" => ("template", "$", Some(json!("<script>not executable</script>"))),
+            "template_invalid.txt" => ("template", "$", None),
+            _ => panic!("missing replay expectation for {name}"),
+        };
+        assert_eq!(
+            extract_typed_connector_response(&bytes, kind, path),
+            expected,
+            "{name}"
+        );
     }
 }
 

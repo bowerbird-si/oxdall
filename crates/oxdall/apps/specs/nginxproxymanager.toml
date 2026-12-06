@@ -1,0 +1,53 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "cbfad988a16a9fbcc1812bc206afcc1f73dd36de"
+name = "NginxProxyManager"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "email"
+label = "Login identity"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[login]
+id = "login"
+path = "api/tokens"
+method = "post"
+body = { type = "json", fields = ["identity=email", "secret=password"] }
+capture = { type = "json", path = "token" }
+
+[[poll]]
+id = "stats"
+path = "api/reports/hosts"
+auth = [{ type = "bearer", token = "session" }]
+
+[[test]]
+id = "test"
+path = "api"
+response = "empty"
+
+[[pairs]]
+id = "proxy"
+step = "stats"
+label = "Proxy Hosts"
+path = "proxy"
+
+[[pairs]]
+id = "redirection"
+step = "stats"
+label = "Redirection Hosts"
+path = "redirection"

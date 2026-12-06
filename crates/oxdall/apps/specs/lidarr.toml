@@ -1,0 +1,48 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "c015fff30a3dc43f5987079c0142437e3e757fd0"
+name = "Lidarr"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[test]]
+id = "test"
+path = "api/v1/system/status"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[poll]]
+id = "missing"
+path = "api/v1/wanted/missing"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[pairs]]
+id = "missing"
+step = "missing"
+label = "Missing"
+path = "totalRecords"
+fallback = 0
+
+[[poll]]
+id = "queue"
+path = "api/v1/queue"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[pairs]]
+id = "queue"
+step = "queue"
+label = "Queue"
+path = "totalRecords"
+fallback = 0

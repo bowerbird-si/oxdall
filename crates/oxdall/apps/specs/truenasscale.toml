@@ -1,0 +1,53 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "03eeace210850159a5e9d11ffe1f8923bc2f876b"
+name = "TrueNASSCALE"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[fields]]
+key = "username"
+label = "API key username (for login_ex)"
+kind = "text"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[fields]]
+key = "api_mode"
+label = "API transport"
+kind = "select"
+options = [{ value = "auto", label = "Auto" }, { value = "websocket", label = "WebSocket" }, { value = "rest", label = "REST" }]
+default = "auto"
+
+[[pairs]]
+id = "uptime"
+step = "info"
+label = "Uptime"
+path = "uptime_seconds"
+format = "uptime"
+fallback = 0
+
+[[pairs]]
+id = "alerts"
+step = "alerts"
+label = "Alerts"
+reduce = "count"
+filters = [{ path = "dismissed", op = "filter_eq", value = false }]
+fraction = true
+denominator = [{ step = "alerts", reduce = "count", filters = [{ path = "dismissed", op = "filter_eq", value = false }, { path = "level", op = "filter_ne", value = "NOTICE" }, { path = "level", op = "filter_ne", value = "INFO" }] }]

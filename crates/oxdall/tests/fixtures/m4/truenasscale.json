@@ -1,0 +1,16 @@
+{
+  "name": "TrueNASSCALE",
+  "appid": "03eeace210850159a5e9d11ffe1f8923bc2f876b",
+  "config": {
+    "apikey": "key",
+    "api_mode": "websocket",
+    "username": "fixture"
+  },
+  "test": [],
+  "poll": [],
+  "status": "inactive",
+  "labels": {
+    "Uptime": "1d 1:01",
+    "Alerts": "2/1"
+  }
+}

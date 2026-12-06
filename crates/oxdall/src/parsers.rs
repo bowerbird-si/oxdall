@@ -70,6 +70,31 @@ pub fn extract_connector_response(bytes: &[u8], xml: bool, path: &str) -> Option
     engine::decode(bytes, &kind).ok()?.get(path)
 }
 
+/// Extracts a typed connector field using the same decoders as live polls.
+///
+/// Returns `None` if the response kind, body, or path is invalid.
+///
+/// ```
+/// use oxdall::parsers::extract_typed_connector_response;
+/// assert_eq!(
+///     extract_typed_connector_response(b"jobs{state=\"active\"} 3\n", "prometheus", "jobs[0].value"),
+///     Some(serde_json::json!(3.0)),
+/// );
+/// ```
+pub fn extract_typed_connector_response(bytes: &[u8], kind: &str, path: &str) -> Option<serde_json::Value> {
+    let kind = match kind {
+        "json" => spec::ResponseType::Json,
+        "xml" => spec::ResponseType::Xml,
+        "xml_rpc" => spec::ResponseType::XmlRpc,
+        "soap" => spec::ResponseType::Soap,
+        "text" => spec::ResponseType::Text,
+        "template" => spec::ResponseType::Template,
+        "prometheus" => spec::ResponseType::Prometheus,
+        _ => return None,
+    };
+    engine::decode(bytes, &kind).ok()?.get(path)
+}
+
 /// Parses Heimdall autocomplete suggestions, using XML for Google and JSON otherwise.
 ///
 /// ```

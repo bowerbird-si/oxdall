@@ -1,0 +1,102 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "391f2b7f3fe853e1ea09723eeafc354fa291ab48"
+name = "Proxmox"
+active_values = [{ step = "status", path = "[0]", exists = true }]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "nodes"
+label = "Nodes (comma separated)"
+kind = "text"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[fields]]
+key = "token_id"
+label = "API token ID"
+kind = "text"
+
+[[fields]]
+key = "token_value"
+label = "API token value"
+kind = "secret"
+
+[[test]]
+id = "test"
+path = "api2/json/version"
+auth = [{ type = "joined_header", name = "Authorization", prefix = "PVEAPIToken=", fields = ["token_id", "token_value"], separator = "=" }]
+
+[[poll]]
+id = "nodes"
+path = "api2/json/nodes"
+auth = [{ type = "joined_header", name = "Authorization", prefix = "PVEAPIToken=", fields = ["token_id", "token_value"], separator = "=" }]
+when = { field = "nodes", op = "absent" }
+check = { path = "data" }
+
+[[poll]]
+id = "status"
+path = "api2/json/nodes/{segment}/status"
+auth = [{ type = "joined_header", name = "Authorization", prefix = "PVEAPIToken=", fields = ["token_id", "token_value"], separator = "=" }]
+fanout = { source = "nodes", list = "data", identifier = "node", configured = "nodes", collect = "data" }
+
+[[poll]]
+id = "qemu"
+path = "api2/json/nodes/{segment}/qemu"
+auth = [{ type = "joined_header", name = "Authorization", prefix = "PVEAPIToken=", fields = ["token_id", "token_value"], separator = "=" }]
+fanout = { source = "nodes", list = "data", identifier = "node", configured = "nodes", collect = "data" }
+
+[[poll]]
+id = "lxc"
+path = "api2/json/nodes/{segment}/lxc"
+auth = [{ type = "joined_header", name = "Authorization", prefix = "PVEAPIToken=", fields = ["token_id", "token_value"], separator = "=" }]
+fanout = { source = "nodes", list = "data", identifier = "node", configured = "nodes", collect = "data" }
+
+[[pairs]]
+id = "qemu"
+step = "qemu"
+label = "VM"
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "running" }]
+denominator = [{ step = "qemu", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "lxc"
+step = "lxc"
+label = "LXC"
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = "running" }]
+denominator = [{ step = "lxc", reduce = "count" }]
+fraction = true
+
+[[pairs]]
+id = "cpu"
+step = "status"
+label = "CPU"
+reduce = "average"
+sum_path = "cpu"
+factor = 100
+format = "percent"
+
+[[pairs]]
+id = "memory"
+step = "status"
+label = "RAM"
+reduce = "sum"
+sum_path = "memory.used"
+factor = 100
+format = "percent"
+denominator = [{ step = "status", reduce = "sum", sum_path = "memory.total" }]

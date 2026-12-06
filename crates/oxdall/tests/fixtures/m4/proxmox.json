@@ -1,0 +1,87 @@
+{
+  "name": "Proxmox",
+  "appid": "391f2b7f3fe853e1ea09723eeafc354fa291ab48",
+  "config": {
+    "token_id": "fixture@pve!read",
+    "token_value": "value"
+  },
+  "test": [
+    {
+      "path": "/api2/json/version",
+      "response": {
+        "data": {
+          "version": "9"
+        }
+      },
+      "headers": {
+        "authorization": "PVEAPIToken=fixture@pve!read=value"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api2/json/nodes",
+      "response": {
+        "data": [
+          {
+            "node": "node1"
+          }
+        ]
+      },
+      "headers": {
+        "authorization": "PVEAPIToken=fixture@pve!read=value"
+      }
+    },
+    {
+      "path": "/api2/json/nodes/node1/status",
+      "response": {
+        "data": {
+          "cpu": 0.25,
+          "memory": {
+            "used": 200,
+            "total": 400
+          }
+        }
+      },
+      "headers": {
+        "authorization": "PVEAPIToken=fixture@pve!read=value"
+      }
+    },
+    {
+      "path": "/api2/json/nodes/node1/qemu",
+      "response": {
+        "data": [
+          {
+            "status": "running"
+          },
+          {
+            "status": "stopped"
+          }
+        ]
+      },
+      "headers": {
+        "authorization": "PVEAPIToken=fixture@pve!read=value"
+      }
+    },
+    {
+      "path": "/api2/json/nodes/node1/lxc",
+      "response": {
+        "data": [
+          {
+            "status": "running"
+          }
+        ]
+      },
+      "headers": {
+        "authorization": "PVEAPIToken=fixture@pve!read=value"
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "VM": "1/2",
+    "LXC": "1/1",
+    "CPU": "25.0%",
+    "RAM": "50.0%"
+  }
+}

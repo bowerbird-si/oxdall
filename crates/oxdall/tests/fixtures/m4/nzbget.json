@@ -1,0 +1,41 @@
+{
+  "name": "Nzbget",
+  "appid": "31a7b1d936c4e8503bb446e5ff8ada669d1846bd",
+  "config": {
+    "username": "fixture",
+    "password": "pw"
+  },
+  "test": [
+    {
+      "path": "/jsonrpc/status",
+      "response": {
+        "result": {
+          "RemainingSizeMB": 12,
+          "DownloadRate": 3200
+        }
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/jsonrpc/status",
+      "response": {
+        "result": {
+          "RemainingSizeMB": 12,
+          "DownloadRate": 3200
+        }
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZTpwdw=="
+      }
+    }
+  ],
+  "status": "active",
+  "labels": {
+    "Queue": "12.00 MB",
+    "Speed": "3.20 kB/s"
+  }
+}
