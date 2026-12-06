@@ -10,7 +10,7 @@ description: >-
 
 An original package has no PHP oracle. Its promise is its own spec, so the spec comes first and the
 tests prove it. The rules are in `STANDARDS.md`; the port-only rules (parity, upstream tracking) don't
-apply.
+apply. Use the `port-package` skill for `kind = "port"` or the Rust-only `kind = "app-port"`.
 
 ## 1. Check the name and the need
 

@@ -1,9 +1,9 @@
 [package]
 name = "oxdall"
-description = "Rust port of linuxserver/heimdall: self-hosted application dashboard for Laravel for Rust. Community package, not affiliated with Laravel."
+description = "Rust port of github.com/linuxserver/Heimdall: self-hosted application dashboard for Laravel for Rust. Community package, not affiliated with Laravel."
 documentation = "https://docs.rs/oxdall"
 readme = "README.md"
-keywords = ["laravel", "heimdall", "dashboard", "homelab", "oxdall"]
+keywords = ["laravel", "Heimdall", "dashboard", "homelab", "linuxserver"]
 categories = ["web-programming"]
 include = [
     "src/**",

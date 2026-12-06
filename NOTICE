@@ -5,7 +5,7 @@ This software is based on and credits the following projects. Each third-party
 notice is kept as written by its upstream rights holder.
 
 --------------------------------------------------------------------------------
-linuxserver/heimdall v2.8.5 (commit 1d1f324bf552420e8aa05ea57762b10ffadd241b)
+github.com/linuxserver/Heimdall v2.8.5 (commit 1d1f324bf552420e8aa05ea57762b10ffadd241b)
 https://github.com/linuxserver/Heimdall
 Licence: MIT
 

@@ -2,21 +2,27 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.2.8"
-commit = "20bae50ff528a04c8f11b943d0d52dbf24b9e2d8"
+version = "0.3.0"
+commit = "dfb0dd4656d1cb6c31fb2d98a16bc547b3ae3cdd"
 
 [package]
 name = "oxdall"
 slug = "oxdall"
 language = "rust"
-kind = "port"
-description = "Rust port of linuxserver/heimdall: self-hosted application dashboard for Laravel for Rust. Community package, not affiliated with Laravel."
+kind = "app-port"
+description = "Rust port of github.com/linuxserver/Heimdall: self-hosted application dashboard for Laravel for Rust. Community package, not affiliated with Laravel."
 status = "pre-release"          # pre-release until the first release, then alpha | beta | stable
 laravel = true
 maintenance = "active"          # active | maintenance | unmaintained
 security_sensitive = true
 trust_line = false              # the maintainers' decision; shows the trust line in the README
 used_in_bowerbird = false       # true only when Bowerbird runs it
+
+[app]
+bin = "oxdall"
+binaries = true
+image = true
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 [readme]
 listed = false                  # true once the package's listing on oss.bowerbird.si is approved; the site lists only packages with true

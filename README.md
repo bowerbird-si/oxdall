@@ -4,7 +4,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxdall/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxdall/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%200%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
-Rust port of [`linuxserver/heimdall`](https://packagist.org/packages/linuxserver/heimdall): a self-hosted application dashboard. Community package, not affiliated with Laravel.
+Rust port of [`github.com/linuxserver/Heimdall`](https://github.com/linuxserver/Heimdall): a self-hosted application dashboard. Community package, not affiliated with Laravel.
 
 **Status:** Pre-release. The core dashboard, profile sessions, search, and item import/export work on a copy of a Heimdall 2.8.5 volume. qBittorrent is the only enhanced connector included so far.
 
@@ -23,7 +23,7 @@ The example sends a request to the router without opening a socket and prints
 ## PHP parity
 
 <!-- kit:parity -->
-Follows [linuxserver/heimdall](https://github.com/linuxserver/Heimdall) 2.8.5 (commit `1d1f324bf552`).
+Follows [github.com/linuxserver/Heimdall](https://github.com/linuxserver/Heimdall) v2.8.5 (commit `1d1f324bf552`).
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,14 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 - Oxdall inventories legacy Laravel jobs but never runs or deserializes them.
 
 ## Installation and configuration
+
+The commands below are for published releases. Until the first release, build from a checkout.
+
+<!-- kit:install -->
+- Install from crates.io with `cargo install --locked oxdall`.
+- Download an archive for your platform from [GitHub Releases](https://github.com/bowerbird-si/oxdall/releases).
+- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:<version>`.
+<!-- /kit:install -->
 
 See the [guide](docs/index.md).
 
@@ -65,7 +73,7 @@ sure, open an issue first.
 
 ## Credits
 
-Follows the behaviour of [linuxserver/heimdall](https://packagist.org/packages/linuxserver/heimdall). See [NOTICE](NOTICE).
+Follows the behaviour of [github.com/linuxserver/Heimdall](https://github.com/linuxserver/Heimdall). See [NOTICE](NOTICE).
 
 ## Provenance
 
