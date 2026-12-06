@@ -62,7 +62,7 @@ Default binaries include SQLite and MySQL. See the [guide](docs/index.md) or the
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-118 tests · 2 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
+124 tests · 2 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

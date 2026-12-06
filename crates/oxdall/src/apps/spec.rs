@@ -252,6 +252,8 @@ pub(crate) struct Fanout {
     pub identifier: String,
     pub configured: Option<String>,
     pub collect: String,
+    #[serde(default)]
+    pub require_results: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -268,6 +270,7 @@ pub(crate) enum Method {
 pub(crate) enum ResponseType {
     #[default]
     Json,
+    JsonArrayOrData,
     Xml,
     XmlRpc,
     Soap,

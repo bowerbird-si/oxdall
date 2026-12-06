@@ -50,7 +50,7 @@ check = { path = "data" }
 id = "status"
 path = "api2/json/nodes/{segment}/status"
 auth = [{ type = "joined_header", name = "Authorization", prefix = "PVEAPIToken=", fields = ["token_id", "token_value"], separator = "=" }]
-fanout = { source = "nodes", list = "data", identifier = "node", configured = "nodes", collect = "data" }
+fanout = { source = "nodes", list = "data", identifier = "node", configured = "nodes", collect = "data", require_results = true }
 
 [[poll]]
 id = "qemu"

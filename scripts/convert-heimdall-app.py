@@ -6,13 +6,20 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import dataclass
+import errno
 from html.parser import HTMLParser
+from itertools import chain
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 
-MAX_SOURCE = 512 * 1024
+MAX_FILE_BYTES = 512 * 1024
+MAX_EXPAND_STEPS = 512
+MAX_EXPAND_DEPTH = 16
+MAX_EXPAND_BYTES = 16_384
 TOKEN = re.compile(
     r'''(?P<skip>[ \t\r\n]+|<\?(?:php|=)?|\?>|//[^\n]*|/\*[\s\S]*?\*/|\#[^\n]*)'''
     r'''|(?P<string>'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*")'''
@@ -146,7 +153,7 @@ def bindings(nodes):
     return result
 
 
-def config_key(nodes):
+def config_key(nodes, read_literal=literal):
     tokens = [spelling(n) for n in nodes]
     if (len(tokens) == 5 and tokens[:4] == ["$this", "->", "config", "->"]
             and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", tokens[4])):
@@ -154,39 +161,95 @@ def config_key(nodes):
     if len(nodes) == 4 and [t.lower() for t in tokens[:3]] == ["$this", "->", "getconfigvalue"]:
         args = nodes[-1]
         if isinstance(args, Group) and args.children:
-            return literal(args.children[0])
+            return read_literal(args.children[0])
     return None
 
 
-def expression(nodes, symbols, locals_, depth=0):
+class ExpansionLimit(ValueError):
+    def __init__(self, budget, limit):
+        self.code = f"expression_{budget}_limit"
+        super().__init__(f"expression expansion exceeds the {limit} {budget} limit")
+
+
+@dataclass
+class Expansion:
+    remaining: int = MAX_EXPAND_STEPS
+
+    def charge(self, steps):
+        self.remaining -= steps
+        if self.remaining < 0:
+            raise ExpansionLimit("steps", MAX_EXPAND_STEPS)
+
+
+def expanded_size(value, allowance=0):
+    limit = MAX_EXPAND_BYTES + allowance
+    size = len(value)
+    if size <= limit and not value.isascii():
+        for ch in value:
+            code = ord(ch)
+            size += (code > 0x7F) + (code > 0x7FF) + (code > 0xFFFF)
+            if size > limit:
+                break
+    if size > limit:
+        raise ExpansionLimit("bytes", MAX_EXPAND_BYTES)
+    return size
+
+
+def expansion_literal(node):
+    if isinstance(node, Atom) and node.kind == "string":
+        # Check the source token, less its quotes, before decoding its escapes.
+        expanded_size(node.text, allowance=2)
+    return literal(node)
+
+
+def expression(nodes, symbols, locals_, budget, depth=0):
     """Fold only strings, concatenation, named locals, and known config/base shapes."""
-    if depth >= 16 or not nodes:
+    budget.charge(1 + len(nodes))
+    if depth >= MAX_EXPAND_DEPTH:
+        raise ExpansionLimit("depth", MAX_EXPAND_DEPTH)
+    if not nodes:
         return None
-    parts = list(split(nodes, "."))
-    if len(parts) > 1:
-        folded = [expression(p, symbols, locals_, depth + 1) for p in parts]
-        return "".join(folded) if all(v is not None for v in folded) else None
+    parts = iter(split(nodes, "."))
+    first = next(parts)
+    if len(first) != len(nodes):
+        folded = []
+        size = 0
+        for part in chain((first,), parts):
+            value = expression(part, symbols, locals_, budget, depth + 1)
+            if value is None:
+                return None
+            size += expanded_size(value)
+            if size > MAX_EXPAND_BYTES:
+                raise ExpansionLimit("bytes", MAX_EXPAND_BYTES)
+            folded.append(value)
+        return "".join(folded)
     if len(nodes) == 1:
         single = nodes[0]
-        value = literal(single)
+        value = expansion_literal(single)
         if value is not None:
             return value
         key = spelling(single)
         if key in symbols:
             return symbols[key]
         if key in locals_:
-            return expression(locals_[key], symbols, locals_, depth + 1)
-    if key := config_key(nodes):
-        return "@" if key == "url" else "{" + key + "}"
+            return expression(locals_[key], symbols, locals_, budget, depth + 1)
+    if key := config_key(nodes, expansion_literal):
+        if key == "url":
+            return "@"
+        if expanded_size(key) + 2 > MAX_EXPAND_BYTES:
+            raise ExpansionLimit("bytes", MAX_EXPAND_BYTES)
+        return "{" + key + "}"
     if len(nodes) == 4 and spelling(nodes[2]).lower() in ("normaliseurl", "rtrim"):
         group = nodes[3]
         if isinstance(group, Group):
+            budget.charge(len(group.children))
             first = next(split(group.children, ","))
-            base = expression(first, symbols, locals_, depth + 1)
+            base = expression(first, symbols, locals_, budget, depth + 1)
             if base == "@":
                 return base
     if len(nodes) == 2 and spelling(nodes[0]).lower() == "rtrim" and isinstance(nodes[1], Group):
-        base = expression(next(split(nodes[1].children, ",")), symbols, locals_, depth + 1)
+        budget.charge(len(nodes[1].children))
+        base = expression(next(split(nodes[1].children, ",")), symbols, locals_, budget, depth + 1)
         if base == "@":
             return base
     return None
@@ -263,13 +326,36 @@ def field(name, kind):
     return {"key": name, "label": name.replace("_", " ").capitalize(), "kind": kind}
 
 
+def blade_expressions(blade):
+    """Scan forward once, even when an opener has no closing delimiter."""
+    i = 0
+    start = 0
+    closer = ""
+    while i < len(blade):
+        if closer:
+            if blade.startswith(closer, i):
+                yield blade[start:i]
+                i += len(closer)
+                closer = ""
+                continue
+        else:
+            if blade.startswith("{!!", i):
+                closer = "!!}"
+            elif blade.startswith("{{", i):
+                closer = "}}"
+            if closer:
+                i += len(closer)
+                start = i
+                continue
+        i += 1
+
+
 def form_fields(blade, class_methods):
     html = FormHTML()
     html.feed(blade)
     found = html.fields
     form_methods = {"text", "input", "password", "hidden", "select", "number", "checkbox"}
-    for match in re.finditer(r"{!!(.*?)!!}|{{(.*?)}}", blade, re.S):
-        form = match[1] or match[2]
+    for form in blade_expressions(blade):
         if not re.match(r"\s*Form::", form):
             continue
         try:
@@ -302,19 +388,29 @@ def form_fields(blade, class_methods):
     return found
 
 
-def read(directory, name, optional=False):
-    path = directory / name
-    if path.is_symlink():
-        raise ValueError(f"{name} must not be a symlink")
+def read(dir_fd, name, optional=False):
     try:
-        with path.open("rb") as stream:
-            data = stream.read(MAX_SOURCE + 1)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
     except FileNotFoundError:
         if optional:
             return ""
         raise
-    if len(data) > MAX_SOURCE:
-        raise ValueError(f"{name} exceeds {MAX_SOURCE} bytes")
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError(f"{name} must not be a symlink") from exc
+        raise
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"{name} must be a regular file")
+        if info.st_size > MAX_FILE_BYTES:
+            raise ValueError(f"{name} exceeds {MAX_FILE_BYTES} bytes")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(MAX_FILE_BYTES + 1)
+    finally:
+        os.close(fd)
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError(f"{name} exceeds {MAX_FILE_BYTES} bytes")
     return data.decode("utf-8-sig")
 
 
@@ -341,7 +437,7 @@ def endpoint(raw):
     return path + ("?" + "&".join(fixed) if fixed else ""), auth
 
 
-def attrs_headers(expr, class_methods, local):
+def attrs_headers(expr, class_methods, local, fold):
     """Find literal/symbolic headers in the actual request attributes."""
     if len(expr) == 1:
         expr = local.get(spelling(expr[0]), expr)
@@ -369,14 +465,14 @@ def attrs_headers(expr, class_methods, local):
     unresolved |= bool(attrs.keys() - {"headers", "auth"})
     if "auth" in attrs:
         args = list(split(array(attrs["auth"]), ","))
-        values = [expression(v, {}, local) for v in args[:2]]
+        values = [fold(v, {}, local) for v in args[:2]]
         if len(values) == 2 and all(v and re.fullmatch(r"{[A-Za-z_][A-Za-z0-9_]*}", v) for v in values):
             user, password = values
             auth.append({"type": "basic", "username": user[1:-1], "password": password[1:-1]})
         else:
             unresolved = True
     for name, val in mapping(headers):
-        folded = expression(val, {}, local)
+        folded = fold(val, {}, local)
         if folded is None:
             unresolved = True
             continue
@@ -442,16 +538,51 @@ def trace_request(expr, local, requests, outgoing, seen=frozenset()):
     return found
 
 
-def inspect(directory):
-    if directory.is_symlink() or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", directory.name):
-        raise ValueError("expected a local app class directory")
+def inspect(directory, *, enhanced_only=False):
     name = directory.name
-    meta = json.loads(read(directory, "app.json"))
-    if not isinstance(meta, dict) or not APPID.fullmatch(str(meta.get("appid", ""))):
-        raise ValueError("app.json does not specify a hexadecimal appid")
-    blade = read(directory, "config.blade.php", optional=True)
-    source = read(directory, name + ".php", optional=True)
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+        raise ValueError("expected a local app class directory")
+    try:
+        dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        if exc.errno in (errno.ENOTDIR, errno.ELOOP):
+            raise ValueError("expected a local app class directory, not a symlink or other file") from exc
+        raise
+    try:
+        try:
+            raw_meta = read(dir_fd, "app.json")
+        except FileNotFoundError:
+            if enhanced_only:
+                return None
+            raise
+        try:
+            meta = json.loads(raw_meta)
+        except RecursionError as exc:
+            raise ValueError("app.json nesting exceeds the JSON parser limit") from exc
+        if enhanced_only and (not isinstance(meta, dict) or meta.get("enhanced") is not True):
+            return None
+        if not isinstance(meta, dict) or not isinstance(meta.get("appid"), str) or not APPID.fullmatch(meta["appid"]):
+            raise ValueError("app.json does not specify a hexadecimal appid")
+        blade = read(dir_fd, "config.blade.php", optional=True)
+        source = read(dir_fd, name + ".php", optional=True)
+    finally:
+        os.close(dir_fd)
+    return inspect_sources(name, meta, blade, source)
+
+
+def inspect_sources(name, meta, blade, source):
     notes = []
+    expansion_errors = set()
+
+    def fold(nodes, symbols, locals_):
+        try:
+            return expression(nodes, symbols, locals_, Expansion())
+        except ExpansionLimit as exc:
+            if exc.code not in expansion_errors:
+                expansion_errors.add(exc.code)
+                notes.append({"code": exc.code, "message": str(exc)})
+            return None
+
     tree = ()
     if source:
         try:
@@ -496,18 +627,18 @@ def inspect(directory):
                 continue
             url_call = next(calls(args[0], {"url"}), None)
             raw_args = url_call[1][0] if url_call and url_call[1] else args[0]
-            leaf = expression(raw_args, {}, local)
+            leaf = fold(raw_args, {}, local)
             raw = None
             if leaf is not None:
                 if url_call:
                     raw = next((v for expr in returns(url_body)
-                                if (v := expression(expr, {formal: leaf}, local_url)) is not None), None)
+                                if (v := fold(expr, {formal: leaf}, local_url)) is not None), None)
                 elif action.lower() in ("fetchapi", "apicall"):
                     dynamic = True
                 else:
                     raw = leaf
             path, auth = endpoint(raw)
-            attrs, unresolved = attrs_headers(args[1], class_methods, local) if len(args) > 1 else ([], False)
+            attrs, unresolved = attrs_headers(args[1], class_methods, local, fold) if len(args) > 1 else ([], False)
             verb = default_verb
             if len(args) > 3:
                 verb = literal(args[3][0]) if len(args[3]) == 1 else None
@@ -558,7 +689,7 @@ def inspect(directory):
     elif stateful:
         tier = "adapter_review"
         notes.append("stateful or custom transport calls require review")
-    elif dynamic or not steps["poll"] or len(steps["poll"]) > 4 or len(steps["test"]) > 4:
+    elif dynamic or expansion_errors or not steps["poll"] or len(steps["poll"]) > 4 or len(steps["test"]) > 4:
         tier = "manual_review"
     else:
         tier = "declarative_draft"
@@ -601,6 +732,12 @@ def render(draft):
     return "\n".join(lines) + "\n"
 
 
+def error_message(exc):
+    if isinstance(exc, RecursionError):
+        return "input nesting exceeds the converter limit"
+    return str(exc)
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("app", type=Path, nargs="?")
@@ -618,14 +755,17 @@ def main(argv=None):
             reports = []
             failures = []
             for directory in sorted(options.batch.iterdir()):
-                if not directory.is_dir() or directory.is_symlink() or not (directory / "app.json").is_file():
-                    continue
                 try:
-                    meta = json.loads(read(directory, "app.json"))
-                    if isinstance(meta, dict) and meta.get("enhanced") is True:
-                        reports.append(inspect(directory)[1])
-                except (OSError, ValueError) as exc:
-                    failures.append({"class": directory.name, "error": str(exc)})
+                    if not (stat.S_ISDIR(mode := directory.lstat().st_mode) or stat.S_ISLNK(mode)):
+                        continue
+                    result = inspect(directory, enhanced_only=True)
+                    if result is not None:
+                        report = result[1]
+                        # Check serializability at the depth used by the final batch report.
+                        json.dumps({"apps": [report]}, indent=2)
+                        reports.append(report)
+                except (OSError, ValueError, RecursionError) as exc:
+                    failures.append({"class": directory.name, "error": error_message(exc)})
             summary = {"enhanced": len(reports), "tiers": dict(sorted(Counter(
                 entry["tier"] for entry in reports).items())), "failures": len(failures)}
             payload = {"summary": summary, "apps": reports, "failures": failures}
@@ -635,18 +775,22 @@ def main(argv=None):
         else:
             draft, report = inspect(options.app)
             source = render(draft)
+            diagnostics = json.dumps(report) if options.json_diagnostics else None
             if options.out:
                 options.out.write_text(source, encoding="utf-8")
             else:
                 print(source, end="")
-            if options.json_diagnostics:
-                print(json.dumps(report), file=sys.stderr)
+            if diagnostics is not None:
+                print(diagnostics, file=sys.stderr)
             else:
                 print(f"{report['class']}: {report['tier']}", file=sys.stderr)
                 for note in report["diagnostics"]:
-                    print(f"- {note}", file=sys.stderr)
-    except (OSError, ValueError) as exc:
-        cli.exit(1, f"conversion failed: {exc}\n")
+                    print(f"- {note if isinstance(note, str) else note['message']}", file=sys.stderr)
+    except (OSError, ValueError, RecursionError) as exc:
+        message = error_message(exc)
+        if options.json_diagnostics:
+            cli.exit(1, json.dumps({"error": message}) + "\n")
+        cli.exit(1, f"conversion failed: {message}\n")
 
 
 if __name__ == "__main__":

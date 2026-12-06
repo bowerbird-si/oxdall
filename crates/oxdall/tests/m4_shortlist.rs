@@ -5,6 +5,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     io::Write as _,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use axum::{
@@ -19,12 +20,16 @@ use oxdall::{config::Config, data::OxdallDb, web};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{io::AsyncWriteExt as _, net::TcpListener, task::JoinHandle};
 use tokio_tungstenite::{
     accept_hdr_async,
     tungstenite::{
         Message,
         handshake::server::{Request as Upgrade, Response as Upgraded},
+        protocol::frame::{
+            Frame,
+            coding::{Data as FrameData, OpCode},
+        },
     },
 };
 use tower::ServiceExt as _;
@@ -34,6 +39,7 @@ const SCALE: &str = "03eeace210850159a5e9d11ffe1f8923bc2f876b";
 const UNIFI: &str = "8cdba423d7bb49fad21662247750cd715f08cdc5";
 const DELUGE: &str = "bc28bfa49a73fd2384cbecd6572ea72d0166aa28";
 const PROXMOX: &str = "391f2b7f3fe853e1ea09723eeafc354fa291ab48";
+const MAX_BODY: usize = 2 * 1024 * 1024;
 const DORMANT: &str = r#"{"status":"inactive","html":""}"#;
 
 struct Site {
@@ -317,6 +323,93 @@ async fn ws_mock(calls: Vec<(&'static str, Value, Value)>) -> (String, JoinHandl
     (url, task)
 }
 
+// Keep the upgrade open without completing a message. The same listener can
+// then serve REST requests while the upgrade stalls or is rejected by the client.
+async fn ws_rest_mock(steps: &[Exchange], partial: Vec<u8>) -> Mock {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let steps = Arc::new(Mutex::new(VecDeque::from(steps.to_vec())));
+    let router = Router::new().fallback(exchange).with_state(steps.clone());
+    let task = tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.unwrap();
+        let mut ws = accept_hdr_async(tcp, |req: &Upgrade, res: Upgraded| {
+            assert_eq!(req.uri().path(), "/api/current");
+            Ok(res)
+        })
+        .await
+        .unwrap();
+        let msg = ws.next().await.unwrap().unwrap();
+        let login: Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+        assert_eq!(login["method"], "auth.login_with_api_key");
+        ws.get_mut().write_all(&partial).await.unwrap();
+        axum::serve(listener, router).await.unwrap();
+        drop(ws);
+    });
+    Mock { url, steps, task }
+}
+
+#[tokio::test]
+async fn truenas_fragmented_wire_budget_stops_before_message_assembly() {
+    // All payloads together fit Tungstenite's message-size limit, but the
+    // upgrade and frame headers take the wire byte count over the poll limit.
+    let mut partial = Vec::new();
+    let mut remaining = MAX_BODY - 512;
+    let mut opcode = FrameData::Text;
+    while remaining > 0 {
+        let size = remaining.min(8192);
+        Frame::message(vec![b'x'; size], OpCode::Data(opcode), false)
+            .format(&mut partial)
+            .unwrap();
+        remaining -= size;
+        opcode = FrameData::Continue;
+    }
+    assert!(partial.len() > MAX_BODY);
+    let ping = serde_json::from_value(json!({"path":"/api/v2.0/core/ping","response":"pong"})).unwrap();
+    let mock = ws_rest_mock(&[ping], partial).await;
+    let site = Site::new().await;
+    let reply = tokio::time::timeout(
+        Duration::from_secs(4),
+        site.test(SCALE, &mock.url, None, &json!({"apikey":"key"})),
+    )
+    .await
+    .expect("wire budget must reject the unfinished message before the WebSocket timeout");
+    assert_eq!(reply.0, StatusCode::BAD_GATEWAY);
+    assert_eq!(mock.steps.lock().unwrap().len(), 1, "must not attempt REST");
+}
+
+#[tokio::test]
+async fn truenas_incomplete_frame_bytes_remain_charged_after_timeout() {
+    async fn poll(partial_size: usize, rest_fits: bool) {
+        let mut partial = Vec::new();
+        Frame::message(vec![b'x'; 1024 * 1024], OpCode::Data(FrameData::Text), true)
+            .format(&mut partial)
+            .unwrap();
+        partial.truncate(partial_size);
+        let steps = [
+            serde_json::from_value(json!({
+                "path":"/api/v2.0/system/info",
+                "response":{"uptime_seconds":90061,"padding":"x".repeat(1_500_000)}
+            }))
+            .unwrap(),
+            serde_json::from_value(json!({"path":"/api/v2.0/alert/list","response":[]})).unwrap(),
+        ];
+        let mock = ws_rest_mock(&steps, partial).await;
+        let site = Site::new().await;
+        let id = site.tile(SCALE, &mock.url, &json!({"apikey":"key"})).await;
+        let reply = site.get(&format!("/get_stats/{id}")).await;
+        if rest_fits {
+            assert!(reply.2.contains("1d 1:01"), "{}", reply.2);
+            mock.assert_consumed();
+        } else {
+            assert_eq!(reply.2, DORMANT);
+            let remaining = mock.steps.lock().unwrap();
+            assert_eq!(remaining.len(), 1);
+            assert_eq!(remaining[0].path, "/api/v2.0/alert/list");
+        }
+    }
+    tokio::join!(poll(256 * 1024, true), poll(768 * 1024, false));
+}
+
 async fn ws_exchange(
     stream: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
     path: &str,
@@ -523,6 +616,39 @@ async fn proxmox_fanout_caps_and_skips_unsafe_segments() {
 }
 
 #[tokio::test]
+async fn proxmox_partial_node_failure_keeps_healthy_stats() {
+    let mut fixture: Fixture = serde_json::from_str(include_str!("fixtures/m4/proxmox.json")).unwrap();
+    fixture.poll[0].response = json!({"data":[{"node":"offline"},{"node":"node1"}]});
+    let unavailable = |step: &Exchange, node| Exchange {
+        path: step.path.replace("/node1/", node),
+        response: json!({"error":"node unavailable"}),
+        status: Some(500),
+        ..step.clone()
+    };
+    let mut steps = vec![fixture.poll[0].clone()];
+    for step in &fixture.poll[1..] {
+        steps.push(unavailable(step, "/offline/"));
+        steps.push(step.clone());
+    }
+    let test = Mock::start(&fixture.test).await;
+    let poll = Mock::start(&steps).await;
+    let site = Site::new().await;
+    site.verify(&fixture, &test.url, &poll.url).await;
+    test.assert_consumed();
+    poll.assert_consumed();
+
+    let poll = Mock::start(&[
+        fixture.poll[0].clone(),
+        unavailable(&fixture.poll[1], "/offline/"),
+        unavailable(&fixture.poll[1], "/node1/"),
+    ])
+    .await;
+    let id = site.tile(PROXMOX, &poll.url, &fixture.config).await;
+    assert_eq!(site.get(&format!("/get_stats/{id}")).await.2, DORMANT);
+    poll.assert_consumed();
+}
+
+#[tokio::test]
 async fn unifi_rejects_unsafe_sites_before_login() {
     let site = Site::new().await;
     let mock = Mock::start(&[]).await;
@@ -640,6 +766,32 @@ async fn gitea() {
 }
 
 #[tokio::test]
+async fn gitea_config_test_checks_response_shape() {
+    let fixture: Fixture = serde_json::from_str(include_str!("fixtures/m4/gitea.json")).unwrap();
+    let site = Site::new().await;
+    let cases = [
+        (json!({}), StatusCode::BAD_GATEWAY),
+        (json!([]), StatusCode::OK),
+        (json!({"data":[]}), StatusCode::OK),
+        (json!({"data":null}), StatusCode::OK),
+    ];
+    for (response, expected) in cases {
+        let mock = Mock::start(&[Exchange {
+            response,
+            ..fixture.test[0].clone()
+        }])
+        .await;
+        assert_eq!(
+            site.test(&fixture.appid, &mock.url, None, &fixture.config)
+                .await
+                .0,
+            expected
+        );
+        mock.assert_consumed();
+    }
+}
+
+#[tokio::test]
 async fn speedtesttracker() {
     identity(include_str!("fixtures/m4/speedtesttracker.json")).await;
 }
@@ -652,6 +804,45 @@ async fn homeassistant() {
 #[tokio::test]
 async fn uptimekuma() {
     identity(include_str!("fixtures/m4/uptimekuma.json")).await;
+}
+
+#[tokio::test]
+async fn uptimekuma_zero_monitors_and_invalid_responses() {
+    let mut fixture: Fixture = serde_json::from_str(include_str!("fixtures/m4/uptimekuma.json")).unwrap();
+    let site = Site::new().await;
+    fixture.status = "inactive".into();
+    fixture.labels = BTreeMap::from([("Up".into(), "0".into()), ("Down".into(), "0".into())]);
+    for response in [
+        "# TYPE process_cpu_seconds_total counter\nprocess_cpu_seconds_total 12.5\n",
+        "# TYPE monitor_status gauge\n",
+    ] {
+        let step = Exchange {
+            response: json!(response),
+            ..fixture.test[0].clone()
+        };
+        let mock = Mock::start(&[step.clone(), step]).await;
+        site.verify(&fixture, &mock.url, &mock.url).await;
+        mock.assert_consumed();
+    }
+    for (response, status) in [
+        ("<!doctype html><title>Login</title>", 200),
+        ("# TYPE monitor_status not_a_type\n", 200),
+        ("monitor_status 1\n", 500),
+    ] {
+        let mock = Mock::start(&[Exchange {
+            response: json!(response),
+            status: Some(status),
+            ..fixture.test[0].clone()
+        }])
+        .await;
+        assert_eq!(
+            site.test(&fixture.appid, &mock.url, None, &fixture.config)
+                .await
+                .0,
+            StatusCode::BAD_GATEWAY
+        );
+        mock.assert_consumed();
+    }
 }
 
 #[tokio::test]

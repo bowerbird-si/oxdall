@@ -19,7 +19,7 @@
     {
       "path": "/api/4/cpu/total",
       "response": {
-        "total": 43
+        "total": 12.5
       }
     },
     {
@@ -43,7 +43,7 @@
   ],
   "status": "inactive",
   "labels": {
-    "CpuTotal": "43",
+    "CpuTotal": "12.5",
     "MemTotal": "4 GB",
     "MemAvail": "3 GB",
     "MemUsage": "1 GB"

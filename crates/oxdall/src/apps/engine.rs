@@ -8,6 +8,7 @@ use reqwest::{
 };
 use serde::Serialize;
 use serde_json::{Value, json};
+use tokio::time::Instant;
 use url::Url;
 
 use super::{
@@ -44,6 +45,7 @@ const MAX_FANOUT: usize = 16;
 pub(crate) enum Data {
     Json(Value),
     Xml(String),
+    Soap(String),
 }
 
 impl Data {
@@ -51,6 +53,7 @@ impl Data {
         match self {
             Self::Json(value) => at(value, path).cloned(),
             Self::Xml(xml) => xml_at(xml, path).map(Value::String),
+            Self::Soap(xml) => soap_at(xml, path).map(Value::String),
         }
     }
 }
@@ -70,7 +73,7 @@ pub(crate) async fn run(
         ignore_tls: global_ignore_tls || spec::truth(config.get("ignore_tls")),
         remaining: MAX_BODY,
     };
-    let deadline = tokio::time::Instant::now() + POLL_TIMEOUT;
+    let deadline = Instant::now() + POLL_TIMEOUT;
     tokio::time::timeout_at(deadline, async {
         if let Some(results) = adapters::run(&spec.appid, &mut poll, config, testing, deadline).await? {
             return Ok(render(spec, config, results));
@@ -100,12 +103,12 @@ pub(crate) async fn run(
         let result = if spec.logout.is_some() && token.is_some() {
             tokio::time::timeout_at(
                 deadline - std::time::Duration::from_secs(2),
-                sequence(steps, &mut poll, config, token.as_deref(), &mut results),
+                sequence(steps, &mut poll, config, token.as_deref(), &mut results, deadline),
             )
             .await
             .unwrap_or(Err(ConnectorError::Timeout))
         } else {
-            sequence(steps, &mut poll, config, token.as_deref(), &mut results).await
+            sequence(steps, &mut poll, config, token.as_deref(), &mut results, deadline).await
         };
         if let Some(logout) = &spec.logout
             && applies(logout.when.as_ref(), config)
@@ -129,6 +132,7 @@ async fn sequence<'a>(
     config: &Config,
     token: Option<&str>,
     results: &mut BTreeMap<&'a str, Data>,
+    deadline: Instant,
 ) -> Result<(), ConnectorError> {
     for step in steps.iter().filter(|s| applies(s.when.as_ref(), config)) {
         let data = if let Some(fanout) = &step.fanout {
@@ -154,12 +158,28 @@ async fn sequence<'a>(
                 .filter(|s| safe_segment(s) && seen.insert(*s))
                 .take(MAX_FANOUT)
             {
-                let (data, _) = call(poll, step, config, token, Some(segment)).await?;
+                if Instant::now() >= deadline {
+                    return Err(ConnectorError::Timeout);
+                }
+                let result = call(poll, step, config, token, Some(segment)).await;
+                if Instant::now() >= deadline {
+                    return Err(ConnectorError::Timeout);
+                }
+                let data = match result {
+                    Ok((data, _)) => data,
+                    Err(ConnectorError::Request | ConnectorError::Response | ConnectorError::Timeout) => {
+                        continue;
+                    }
+                    Err(error) => return Err(error),
+                };
                 match data.get(&fanout.collect) {
                     Some(Value::Array(items)) => rows.extend(items),
                     Some(item) if !item.is_null() => rows.push(item),
                     _ => {}
                 }
+            }
+            if fanout.require_results && rows.is_empty() {
+                return Err(ConnectorError::Response);
             }
             Data::Json(Value::Array(rows))
         } else {
@@ -474,11 +494,18 @@ fn xml_name(s: &str) -> Result<&str, ConnectorError> {
 
 pub(crate) fn decode(bytes: &[u8], kind: &spec::ResponseType) -> Result<Data, ConnectorError> {
     if bytes.len() > MAX_BODY {
-        return Err(ConnectorError::Response);
+        return Err(ConnectorError::Budget);
     }
     Ok(match kind {
-        spec::ResponseType::Json => {
-            Data::Json(serde_json::from_slice(bytes).map_err(|_| ConnectorError::Response)?)
+        spec::ResponseType::Json | spec::ResponseType::JsonArrayOrData => {
+            let value: Value = serde_json::from_slice(bytes).map_err(|_| ConnectorError::Response)?;
+            if matches!(kind, spec::ResponseType::JsonArrayOrData)
+                && !value.is_array()
+                && value.get("data").is_none()
+            {
+                return Err(ConnectorError::Response);
+            }
+            Data::Json(value)
         }
         spec::ResponseType::Text => Data::Json(json!(
             std::str::from_utf8(bytes).map_err(|_| ConnectorError::Response)?
@@ -490,7 +517,7 @@ pub(crate) fn decode(bytes: &[u8], kind: &spec::ResponseType) -> Result<Data, Co
                 spec::ResponseType::XmlRpc => Data::Json(responses::xml_rpc(&doc)?),
                 spec::ResponseType::Soap => {
                     responses::soap(&doc)?;
-                    Data::Xml(xml.to_owned())
+                    Data::Soap(xml.to_owned())
                 }
                 _ => Data::Xml(xml.to_owned()),
             }
@@ -561,15 +588,40 @@ fn xml_doc(xml: &str) -> Option<roxmltree::Document<'_>> {
 
 fn xml_at(xml: &str, path: &str) -> Option<String> {
     let doc = xml_doc(xml)?;
-    let mut node = doc.root_element();
-    let mut parts = path
-        .trim_start_matches('/')
-        .split('/')
-        .filter(|s| !s.is_empty())
-        .peekable();
+    let node = doc.root_element();
+    let mut parts = xml_parts(path).peekable();
     if parts.peek() == Some(&node.tag_name().name()) {
         parts.next();
     }
+    xml_extract(node, parts)
+}
+
+fn soap_at(xml: &str, path: &str) -> Option<String> {
+    let doc = xml_doc(xml)?;
+    let body = responses::soap(&doc).ok()?;
+    let mut parts = xml_parts(path);
+    let mut first = parts.next()?;
+    if first == "Envelope" {
+        first = parts.next()?;
+    }
+    if first != "Body" {
+        return None;
+    }
+    let mut parts = parts.peekable();
+    if parts.peek()?.starts_with('@') {
+        return None;
+    }
+    xml_extract(body, parts)
+}
+
+fn xml_parts(path: &str) -> impl Iterator<Item = &str> {
+    path.split('/').filter(|s| !s.is_empty())
+}
+
+fn xml_extract<'p>(
+    mut node: roxmltree::Node<'_, '_>,
+    parts: impl Iterator<Item = &'p str>,
+) -> Option<String> {
     for part in parts {
         if let Some(attr) = part.strip_prefix('@') {
             return node.attribute(attr).map(str::to_owned);

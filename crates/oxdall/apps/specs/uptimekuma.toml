@@ -29,7 +29,6 @@ id = "stats"
 path = "metrics"
 auth = [{ type = "basic", username = "", password = "apikey", optional = true }]
 response = "prometheus"
-check = { path = "monitor_status" }
 
 [[pairs]]
 id = "up"

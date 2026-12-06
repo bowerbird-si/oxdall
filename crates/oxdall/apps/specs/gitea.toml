@@ -43,6 +43,7 @@ auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "t
 [[test]]
 id = "test"
 path = "api/v1/users/search"
+response = "json_array_or_data"
 auth = [{ type = "header", name = "Authorization", field = "apikey", prefix = "token " }]
 
 [[pairs]]

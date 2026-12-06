@@ -1,0 +1,1 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><Status><Count>12</Count></Status></s:Body><s:Body><s:Fault><faultstring>error</faultstring></s:Fault></s:Body></s:Envelope>

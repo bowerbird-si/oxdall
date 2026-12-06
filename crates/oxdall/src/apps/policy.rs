@@ -27,6 +27,8 @@ pub(crate) enum ConnectorError {
     Login,
     #[error("connector response is invalid or too large")]
     Response,
+    #[error("connector response is invalid or too large")]
+    Budget,
     #[error("connector request timed out")]
     Timeout,
 }
@@ -77,7 +79,7 @@ impl Poll {
     pub fn charge(&mut self, n: usize) -> Result<(), ConnectorError> {
         let Some(remaining) = self.remaining.checked_sub(n) else {
             self.remaining = 0;
-            return Err(ConnectorError::Response);
+            return Err(ConnectorError::Budget);
         };
         self.remaining = remaining;
         Ok(())
@@ -107,6 +109,9 @@ impl Poll {
             return Err(ConnectorError::Destination);
         }
         for hop in 0..=3 {
+            if self.remaining == 0 {
+                return Err(ConnectorError::Budget);
+            }
             let client = client(&url, self.allow_internal, self.ignore_tls && trusted).await?;
             let mut request = client
                 .request(method.clone(), url.clone())
@@ -128,7 +133,8 @@ impl Poll {
                 .content_length()
                 .is_some_and(|len| len > self.remaining as u64)
             {
-                return Err(ConnectorError::Response);
+                self.remaining = 0;
+                return Err(ConnectorError::Budget);
             }
             while let Some(chunk) = response.chunk().await.map_err(|_| ConnectorError::Response)? {
                 self.charge(chunk.len())?;
@@ -141,11 +147,11 @@ impl Poll {
                 {
                     // Charge both wire bytes and expanded bytes to the same poll.
                     let mut decoded = Vec::new();
-                    flate2::read::MultiGzDecoder::new(bytes.as_slice())
+                    let result = flate2::read::MultiGzDecoder::new(bytes.as_slice())
                         .take(self.remaining as u64 + 1)
-                        .read_to_end(&mut decoded)
-                        .map_err(|_| ConnectorError::Response)?;
+                        .read_to_end(&mut decoded);
                     self.charge(decoded.len())?;
+                    result.map_err(|_| ConnectorError::Response)?;
                     bytes = decoded;
                 }
                 return Ok(Reply {

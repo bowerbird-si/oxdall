@@ -62,27 +62,62 @@ fn rpc_value(node: Node<'_, '_>, depth: usize) -> Option<Value> {
     })
 }
 
-pub(super) fn soap(doc: &roxmltree::Document<'_>) -> Result<(), ConnectorError> {
-    let root = doc.root_element();
-    let ns = root.tag_name().namespace().ok_or(ConnectorError::Response)?;
-    if !matches!(
+fn soap_namespace(ns: &str) -> bool {
+    matches!(
         ns,
         "http://schemas.xmlsoap.org/soap/envelope/" | "http://www.w3.org/2003/05/soap-envelope"
-    ) || !root.has_tag_name((ns, "Envelope"))
-        || !root.children().any(|n| {
-            n.has_tag_name((ns, "Body")) && !n.children().any(|item| item.has_tag_name((ns, "Fault")))
-        })
+    )
+}
+
+fn soap_element(node: Node<'_, '_>, name: &str) -> bool {
+    node.has_tag_name(name) && node.tag_name().namespace().is_some_and(soap_namespace)
+}
+
+pub(super) fn soap<'a, 'input>(
+    doc: &'a roxmltree::Document<'input>,
+) -> Result<roxmltree::Node<'a, 'input>, ConnectorError> {
+    let root = doc.root_element();
+    let ns = root.tag_name().namespace().ok_or(ConnectorError::Response)?;
+    if !soap_namespace(ns) || !root.has_tag_name("Envelope") {
+        return Err(ConnectorError::Response);
+    }
+    let mut bodies = root.descendants().filter(|n| soap_element(*n, "Body"));
+    let body = bodies.next().ok_or(ConnectorError::Response)?;
+    if body.parent() != Some(root)
+        || body.tag_name().namespace() != Some(ns)
+        || bodies.next().is_some()
+        || body.descendants().any(|n| soap_element(n, "Fault"))
     {
         return Err(ConnectorError::Response);
     }
-    Ok(())
+    Ok(body)
 }
 
 pub(super) fn prometheus(input: &str) -> Result<Value, ConnectorError> {
     let mut metrics = Map::new();
     let mut samples = 0;
+    let mut has_metadata = false;
     for line in input.lines().map(str::trim_ascii) {
-        if line.is_empty() || line.starts_with('#') {
+        if let Some(comment) = line.strip_prefix('#') {
+            let mut fields = comment.split_ascii_whitespace();
+            if let Some(kind @ ("TYPE" | "HELP")) = fields.next() {
+                let name = fields.next().ok_or(ConnectorError::Response)?;
+                if name_len(name, true) != Some(name.len()) {
+                    return Err(ConnectorError::Response);
+                }
+                if kind == "TYPE"
+                    && (!matches!(
+                        fields.next(),
+                        Some("counter" | "gauge" | "histogram" | "summary" | "untyped")
+                    ) || fields.next().is_some())
+                {
+                    return Err(ConnectorError::Response);
+                }
+                has_metadata = true;
+            }
+            continue;
+        }
+        if line.is_empty() {
             continue;
         }
         if line.len() > 16 * 1024 || samples >= 32_768 {
@@ -95,7 +130,7 @@ pub(super) fn prometheus(input: &str) -> Result<Value, ConnectorError> {
         }
         samples += 1;
     }
-    if samples == 0 {
+    if samples == 0 && !has_metadata {
         return Err(ConnectorError::Response);
     }
     Ok(Value::Object(metrics))

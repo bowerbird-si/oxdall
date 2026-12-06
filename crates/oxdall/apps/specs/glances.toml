@@ -48,7 +48,7 @@ id = "CpuTotal"
 step = "CpuTotal"
 label = "CpuTotal"
 path = "total"
-format = "number"
+format = "raw_text"
 
 [[pairs]]
 id = "MemTotal"

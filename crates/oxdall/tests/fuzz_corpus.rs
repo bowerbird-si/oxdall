@@ -164,7 +164,9 @@ fn replay_m4_connector_decoders() {
             "xml_rpc.xml" => ("xml_rpc", "counts[0].up", Some(json!(7))),
             "xml_rpc_fault.xml" => ("xml_rpc", "$", None),
             "soap.xml" => ("soap", "/Envelope/Body/Status/Count", Some(json!("12"))),
-            "soap_fault.xml" | "soap_dtd.xml" => ("soap", "$", None),
+            "soap_fault.xml" | "soap_dtd.xml" | "soap_duplicate_body.xml" => {
+                ("soap", "/Envelope/Body/Status/Count", None)
+            }
             "template.txt" => ("template", "$", Some(json!("<script>not executable</script>"))),
             "template_invalid.txt" => ("template", "$", None),
             _ => panic!("missing replay expectation for {name}"),
@@ -175,6 +177,23 @@ fn replay_m4_connector_decoders() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn soap_extraction_starts_at_the_validated_body() {
+    let xml = br#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:x="urn:decoy">
+        <s:Header><Status><Count>99</Count></Status></s:Header>
+        <x:Body><Status><Count>88</Count></Status></x:Body>
+        <s:Body><Status><Count>12</Count></Status></s:Body>
+        </s:Envelope>"#;
+    assert_eq!(
+        extract_typed_connector_response(xml, "soap", "/Envelope/Body/Status/Count"),
+        Some(serde_json::json!("12"))
+    );
+    assert_eq!(
+        extract_typed_connector_response(xml, "soap", "/Envelope/Header/Status/Count"),
+        None
+    );
 }
 
 #[test]

@@ -1,6 +1,7 @@
 """Offline converter tests with only synthetic source files."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -57,7 +58,7 @@ class Converter(unittest.TestCase):
     @staticmethod
     def invoke(*args, check=True):
         return subprocess.run([sys.executable, "-I", str(SCRIPT), *map(str, args)],
-                              capture_output=True, text=True, check=check)
+                              capture_output=True, text=True, check=check, timeout=4)
 
     def test_ast_request_paths_headers_fields_and_stats(self):
         result = self.invoke(self.app(), "--json-diagnostics")
@@ -127,6 +128,77 @@ class Example {{
         result = self.invoke(app, check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must not be a symlink", result.stderr)
+
+    def test_refuses_symlink_app_directory(self):
+        app = self.app()
+        link = self.root / "Linked"
+        link.symlink_to(app, target_is_directory=True)
+        result = self.invoke(link, "--json-diagnostics", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("symlink", json.loads(result.stderr)["error"])
+
+    def test_non_regular_files_do_not_block(self):
+        app = self.app()
+        blade = app / "config.blade.php"
+        blade.unlink()
+        os.mkfifo(blade)
+        result = self.invoke(app, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("config.blade.php must be a regular file", result.stderr)
+        meta = app / "app.json"
+        meta.unlink()
+        os.mkfifo(meta)
+        failures = json.loads(self.invoke("--batch", self.root).stdout)["failures"]
+        self.assertEqual(failures, [{"class": "Example", "error": "app.json must be a regular file"}])
+
+    def test_oversized_regular_file_is_rejected(self):
+        app = self.app()
+        with (app / "Example.php").open("wb") as stream:
+            stream.truncate(512 * 1024 + 1)
+        result = self.invoke(app, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Example.php exceeds", result.stderr)
+
+    def test_deep_json_reports_clean_cli_and_batch_errors(self):
+        app = self.app()
+        self.app("Healthy")
+        (app / "app.json").write_text('{"extra":' + '[' * 30_000 + '0' + ']' * 30_000 + '}')
+        result = self.invoke(app, "--json-diagnostics", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        error = json.loads(result.stderr)["error"]
+        self.assertIn("app.json nesting", error)
+        batch = json.loads(self.invoke("--batch", self.root).stdout)
+        self.assertEqual([report["class"] for report in batch["apps"]], ["Healthy"])
+        self.assertEqual(batch["failures"], [{"class": "Example", "error": error}])
+
+    def test_unclosed_blade_delimiters_are_scanned_once(self):
+        app = self.app(blade="{{}}{!!!!}" + BLADE + ("{!! {{" * 70_000))
+        result = self.invoke(app)
+        fields = {field["key"] for field in tomllib.loads(result.stdout)["fields"]}
+        self.assertIn("token", fields)
+        self.assertIn("mode", fields)
+
+    def test_variable_concatenation_hits_work_and_byte_budgets(self):
+        for depth, atom, code in [
+            (7, "", "expression_steps_limit"),
+            (3, "é" * 2048, "expression_bytes_limit"),
+        ]:
+            with self.subTest(code=code):
+                assignments = f"$part0 = '{atom}';" + "".join(
+                    f"$part{i} = $part{i-1} . $part{i-1};" for i in range(1, depth + 1)
+                )
+                php = PHP.replace("function livestats() {", f"function livestats() {{ {assignments}")
+                php = php.replace("'stats'", f"$part{depth}")
+                app = self.root / "Example"
+                if not app.exists():
+                    self.app()
+                (app / "Example.php").write_text(php)
+                result = self.invoke(app, "--json-diagnostics")
+                self.assertNotIn("poll", tomllib.loads(result.stdout))
+                report = json.loads(result.stderr)
+                self.assertEqual(report["tier"], "manual_review")
+                self.assertIn(code, [d["code"] for d in report["diagnostics"] if isinstance(d, dict)])
 
 
 if __name__ == "__main__":

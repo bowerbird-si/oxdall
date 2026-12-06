@@ -86,8 +86,11 @@ templates. It does not forward arbitrary templates stored in existing items.
 such as `data[0].count`, or a `#`-prefixed JSON Pointer such as
 `#/system.cpu/dimensions/idle/value` for keys containing dots. `xml` and
 `soap` use slash-separated element paths and optional `@attribute` suffixes.
-`xml_rpc` decodes typed values and then uses the JSON path rules. XML DTDs
-and SOAP faults are rejected. `template` trims a UTF-8 scalar, while `text`
+SOAP paths must descend from the envelope's single validated body, such as
+`/Envelope/Body/Status/Count`. XML DTDs and SOAP faults are rejected.
+`xml_rpc` decodes typed values and then uses the JSON path rules.
+`json_array_or_data` uses those same paths but only accepts an array or an
+object with a `data` member. `template` trims a UTF-8 scalar, while `text`
 preserves it. Both expose the scalar at `$`. `prometheus` groups validated
 samples by metric name, with `labels` and `value` in each row. For example,
 [Uptime Kuma](../crates/oxdall/apps/specs/uptimekuma.toml) counts samples of
@@ -98,7 +101,10 @@ identifier, collect }` with a `{segment}` placeholder in the step path.
 `source` names a preceding step, `list` locates its response array, and
 `identifier` selects a string in each row. Set `configured` to a config key
 for an optional comma-separated override. `collect` selects the child result
-to aggregate. See [Proxmox](../crates/oxdall/apps/specs/proxmox.toml) for the
+to aggregate. Unavailable children are skipped. The poll still fails on
+destination policy violations, exhausted response budgets or the overall
+deadline. Set `require_results = true` to fail when the step collects no rows.
+See [Proxmox](../crates/oxdall/apps/specs/proxmox.toml) for the
 16-node cap and aggregation across status, virtual machine and container APIs.
 
 ## Verify and register

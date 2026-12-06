@@ -2,7 +2,13 @@
 
 use std::{
     collections::BTreeMap,
-    sync::Arc,
+    io,
+    pin::Pin,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    task::{Context, Poll as IoPoll},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -21,7 +27,11 @@ use rustls::{
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
 use serde_json::{Value, json};
-use tokio::{net::TcpStream, time::Instant};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, ReadBuf},
+    net::TcpStream,
+    time::Instant,
+};
 use tokio_rustls::{TlsConnector, client::TlsStream};
 use tokio_tungstenite::{
     WebSocketStream, client_async_with_config,
@@ -38,9 +48,55 @@ const CORE: &str = "a1e408cd7144157cd6400993af4f68046bf77fd5";
 const SCALE: &str = "03eeace210850159a5e9d11ffe1f8923bc2f876b";
 const UNIFI: &str = "8cdba423d7bb49fad21662247750cd715f08cdc5";
 type Results = BTreeMap<&'static str, Data>;
-trait WsIo: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin {}
-impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin> WsIo for T {}
-type Socket = WebSocketStream<Box<dyn WsIo>>;
+trait WsIo: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> WsIo for T {}
+type Socket = WebSocketStream<BudgetStream>;
+
+struct BudgetStream {
+    stream: Box<dyn WsIo>,
+    remaining: Arc<AtomicUsize>,
+}
+
+impl AsyncRead for BudgetStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> IoPoll<io::Result<()>> {
+        let before = buf.filled().len();
+        let result = Pin::new(&mut self.stream).poll_read(cx, buf);
+        if matches!(result, IoPoll::Ready(Ok(()))) {
+            let read = buf.filled().len() - before;
+            let previous = self
+                .remaining
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+                    Some(n.saturating_sub(read))
+                });
+            if previous.is_ok_and(|n| read > n) {
+                buf.set_filled(before);
+                return IoPoll::Ready(Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "response byte budget exceeded",
+                )));
+            }
+        }
+        result
+    }
+}
+
+impl AsyncWrite for BudgetStream {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> IoPoll<io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> IoPoll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> IoPoll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
 
 pub(super) fn supports(id: &str) -> bool {
     matches!(id, CORE | SCALE | UNIFI)
@@ -64,10 +120,22 @@ async fn truenas(poll: &mut Poll, config: &Config, testing: bool) -> Result<Resu
     let key = required(config, "apikey")?;
     let mode = text(config.get("api_mode")).unwrap_or("auto");
     if mode != "rest" {
-        let ws = tokio::time::timeout(REQUEST_TIMEOUT, truenas_ws(poll, config, key, testing))
-            .await
-            .unwrap_or(Err(ConnectorError::Timeout));
+        let remaining = Arc::new(AtomicUsize::new(poll.remaining));
+        let ws = tokio::time::timeout(
+            REQUEST_TIMEOUT,
+            truenas_ws(poll, &remaining, config, key, testing),
+        )
+        .await
+        .unwrap_or(Err(ConnectorError::Timeout));
+        // A cancelled read can leave an incomplete frame or message buffered.
+        // Debit those bytes before interpreting the result or attempting REST.
+        poll.remaining = remaining.load(Ordering::Relaxed);
         match ws {
+            Err(ConnectorError::Request | ConnectorError::Response | ConnectorError::Timeout)
+                if poll.remaining == 0 =>
+            {
+                return Err(ConnectorError::Budget);
+            }
             // Do not turn a rejected destination, rejected key, or malformed/over-budget
             // WS response into another outbound request.
             Err(ConnectorError::Request | ConnectorError::Timeout) if mode == "auto" => {}
@@ -93,21 +161,21 @@ async fn truenas(poll: &mut Poll, config: &Config, testing: bool) -> Result<Resu
 }
 
 async fn truenas_ws(
-    poll: &mut Poll,
+    poll: &Poll,
+    remaining: &Arc<AtomicUsize>,
     config: &Config,
     key: &str,
     testing: bool,
 ) -> Result<Results, ConnectorError> {
     // The versioned JSON-RPC endpoint is api/current. Some deployments expose
     // JSON-RPC via websocket. Try that alias only when the upgrade is refused.
-    let mut ws = match connect_ws(poll, "/api/current").await {
-        Err(ConnectorError::Request) => connect_ws(poll, "/websocket").await?,
+    let mut ws = match connect_ws(poll, remaining, "/api/current").await {
+        Err(ConnectorError::Request) => connect_ws(poll, remaining, "/websocket").await?,
         result => result?,
     };
     let login = if let Some(user) = text(config.get("username")).filter(|s| !s.is_empty()) {
         rpc(
             &mut ws,
-            poll,
             1,
             "auth.login_ex",
             json!([{
@@ -119,19 +187,19 @@ async fn truenas_ws(
         .get("response_type")
             == Some(&json!("SUCCESS"))
     } else {
-        rpc(&mut ws, poll, 1, "auth.login_with_api_key", json!([key])).await? == json!(true)
+        rpc(&mut ws, 1, "auth.login_with_api_key", json!([key])).await? == json!(true)
     };
     if !login {
         return Err(ConnectorError::Login);
     }
     if testing {
-        if rpc(&mut ws, poll, 2, "core.ping", json!([])).await? != json!("pong") {
+        if rpc(&mut ws, 2, "core.ping", json!([])).await? != json!("pong") {
             return Err(ConnectorError::Response);
         }
         return Ok(Results::new());
     }
-    let info = rpc(&mut ws, poll, 2, "system.info", json!([])).await?;
-    let alerts = rpc(&mut ws, poll, 3, "alert.list", json!([])).await?;
+    let info = rpc(&mut ws, 2, "system.info", json!([])).await?;
+    let alerts = rpc(&mut ws, 3, "alert.list", json!([])).await?;
     truenas_stats(info, alerts)
 }
 
@@ -145,7 +213,11 @@ fn truenas_stats(info: Value, alerts: Value) -> Result<Results, ConnectorError> 
     ]))
 }
 
-async fn connect_ws(poll: &Poll, path: &str) -> Result<Socket, ConnectorError> {
+async fn connect_ws(poll: &Poll, remaining: &Arc<AtomicUsize>, path: &str) -> Result<Socket, ConnectorError> {
+    let budget = remaining.load(Ordering::Relaxed);
+    if budget == 0 {
+        return Err(ConnectorError::Budget);
+    }
     let host = poll
         .base
         .host_str()
@@ -173,14 +245,18 @@ async fn connect_ws(poll: &Poll, path: &str) -> Result<Socket, ConnectorError> {
         .read_buffer_size(8192)
         .max_write_buffer_size(128 * 1024)
         .write_buffer_size(0)
-        .max_message_size(Some(poll.remaining))
-        .max_frame_size(Some(poll.remaining));
+        .max_message_size(Some(budget))
+        .max_frame_size(Some(budget));
     let stream: Box<dyn WsIo> = if secure {
         Box::new(wrap_tls(tcp, host, poll.ignore_tls).await?)
     } else {
         Box::new(tcp)
     };
     // Handshake-only API. Neither redirects nor hostname resolution occur here.
+    let stream = BudgetStream {
+        stream,
+        remaining: Arc::clone(remaining),
+    };
     client_async_with_config(url, stream, Some(config))
         .await
         .map(|(ws, _)| ws)
@@ -256,13 +332,7 @@ impl ServerCertVerifier for UnverifiedHost {
     }
 }
 
-async fn rpc(
-    ws: &mut Socket,
-    poll: &mut Poll,
-    id: u64,
-    method: &str,
-    params: Value,
-) -> Result<Value, ConnectorError> {
+async fn rpc(ws: &mut Socket, id: u64, method: &str, params: Value) -> Result<Value, ConnectorError> {
     ws.send(Message::Text(
         json!({
             "jsonrpc": "2.0", "id": id, "method": method, "params": params
@@ -278,8 +348,6 @@ async fn rpc(
             .await
             .ok_or(ConnectorError::Response)?
             .map_err(|_| ConnectorError::Response)?;
-        // Charge even unrelated notifications and empty control frames.
-        poll.charge(msg.len().saturating_add(2))?;
         let body = match msg {
             Message::Text(body) => body,
             Message::Ping(_) | Message::Pong(_) => continue,
