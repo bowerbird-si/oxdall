@@ -28,7 +28,7 @@ use crate::{
     Result,
     apps::{catalog, spec},
     config::Config,
-    data::{Item, OxdallDb},
+    data::OxdallDb,
     i18n::Catalog,
     nginx_gate::{self, NginxAccessPolicy},
 };
@@ -40,6 +40,7 @@ struct Web {
     apps: Arc<catalog::Catalog>,
     specs: Arc<spec::Specs>,
     views: Arc<Environment<MemoryLoader>>,
+    catalog: Catalog,
     policy: NginxAccessPolicy,
     passwords: Arc<Semaphore>,
     outbound: Arc<Semaphore>,
@@ -65,8 +66,9 @@ pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
 }
 
 pub(crate) fn router_with_policy(config: Config, db: OxdallDb, policy: NginxAccessPolicy) -> Result<Router> {
+    let db = db.with_credentials(&config)?;
     let catalog = Catalog::embedded()?;
-    let views = views::environment(catalog);
+    let views = views::environment(catalog.clone());
     let sessions = Arc::new(session::Sessions::new(&config)?);
     let apps = catalog::Catalog::load().map_err(|_| crate::OxdallError::InvalidConfig {
         key: "embedded app catalog".into(),
@@ -78,6 +80,7 @@ pub(crate) fn router_with_policy(config: Config, db: OxdallDb, policy: NginxAcce
         apps: Arc::new(apps),
         specs: Arc::new(specs),
         views: Arc::new(views),
+        catalog,
         policy,
         passwords: Arc::new(Semaphore::new(4)),
         outbound: Arc::new(Semaphore::new(16)),
@@ -129,12 +132,23 @@ fn basic(headers: &HeaderMap) -> Option<(String, Vec<u8>)> {
     Some((username.to_owned(), password.get(1..)?.to_vec()))
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct RequestIsTls(pub bool);
+
 async fn nginx_auth(State(state): State<Web>, request: Request, next: Next) -> Response {
-    if let NginxAccessPolicy::BasicAuth(store) = state.policy {
+    if let NginxAccessPolicy::BasicAuth(store) = &state.policy {
         let Some((username, password)) = basic(request.headers()) else {
             return challenge();
         };
-        let Ok(permit) = state.passwords.try_acquire_owned() else {
+        let attempt = match state
+            .limit
+            .basic_attempt(auth::peer_address(&request), &username, true)
+        {
+            Ok(attempt) => attempt,
+            Err(status) => return status.into_response(),
+        };
+        let store = store.clone();
+        let Ok(permit) = state.passwords.clone().try_acquire_owned() else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };
         let valid = tokio::task::spawn_blocking(move || {
@@ -144,6 +158,7 @@ async fn nginx_auth(State(state): State<Web>, request: Request, next: Next) -> R
         .await
         .unwrap_or(false);
         if !valid {
+            attempt.failed();
             return challenge();
         }
     }
@@ -180,12 +195,6 @@ impl Web {
     fn www(&self) -> std::path::PathBuf {
         self.config.config_dir.join("www")
     }
-}
-
-fn has_roles(item: &Item) -> bool {
-    item.role
-        .as_deref()
-        .is_some_and(|role| !matches!(role.trim(), "" | "[]" | "null"))
 }
 
 type WebResult<T> = std::result::Result<T, StatusCode>;
@@ -246,6 +255,27 @@ mod tests {
             assert_eq!(
                 res.headers().contains_key(header::WWW_AUTHENTICATE),
                 status == StatusCode::UNAUTHORIZED
+            );
+        }
+        for index in 0..11 {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri("/health")
+                        .header(header::AUTHORIZATION, "Basic ZWRpdG9yOmluY29ycmVjdA==")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                if index == 10 {
+                    StatusCode::TOO_MANY_REQUESTS
+                } else {
+                    StatusCode::UNAUTHORIZED
+                }
             );
         }
     }

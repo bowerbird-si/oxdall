@@ -110,7 +110,12 @@ impl Foundation {
     }
 }
 
+pub(crate) const MAX_AUTOCOMPLETE_BODY: usize = 128 * 1024;
+
 pub(crate) fn parse_suggestions(provider: &str, bytes: &[u8]) -> Vec<String> {
+    if bytes.len() > MAX_AUTOCOMPLETE_BODY {
+        return Vec::new();
+    }
     if provider == "google" {
         return std::str::from_utf8(bytes)
             .ok()

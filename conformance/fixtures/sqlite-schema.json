@@ -1,0 +1,867 @@
+{
+    "id": "sqlite-schema",
+    "provenance": {
+        "upstream": "linuxserver/Heimdall v2.8.5",
+        "commit": "1d1f324bf552420e8aa05ea57762b10ffadd241b",
+        "php": "8.4",
+        "generator": "conformance/generate.sh"
+    },
+    "output": {
+        "objects": [
+            {
+                "type": "table",
+                "name": "applications",
+                "tbl_name": "applications",
+                "sql": "CREATE TABLE \"applications\" (\"appid\" varchar not null, \"name\" varchar not null, \"sha\" varchar, \"icon\" varchar, \"website\" varchar, \"license\" varchar, \"description\" text, \"enhanced\" tinyint(1) not null default '0', \"tile_background\" varchar not null default 'dark', \"created_at\" datetime, \"updated_at\" datetime, \"class\" varchar)"
+            },
+            {
+                "type": "index",
+                "name": "applications_appid_unique",
+                "tbl_name": "applications",
+                "sql": "CREATE UNIQUE INDEX \"applications_appid_unique\" on \"applications\" (\"appid\")"
+            },
+            {
+                "type": "index",
+                "name": "applications_class_index",
+                "tbl_name": "applications",
+                "sql": "CREATE INDEX \"applications_class_index\" on \"applications\" (\"class\")"
+            },
+            {
+                "type": "index",
+                "name": "applications_name_unique",
+                "tbl_name": "applications",
+                "sql": "CREATE UNIQUE INDEX \"applications_name_unique\" on \"applications\" (\"name\")"
+            },
+            {
+                "type": "index",
+                "name": "applications_sha_unique",
+                "tbl_name": "applications",
+                "sql": "CREATE UNIQUE INDEX \"applications_sha_unique\" on \"applications\" (\"sha\")"
+            },
+            {
+                "type": "table",
+                "name": "cache",
+                "tbl_name": "cache",
+                "sql": "CREATE TABLE \"cache\" (\"key\" varchar not null, \"value\" text not null, \"expiration\" integer not null, primary key (\"key\"))"
+            },
+            {
+                "type": "table",
+                "name": "cache_locks",
+                "tbl_name": "cache_locks",
+                "sql": "CREATE TABLE \"cache_locks\" (\"key\" varchar not null, \"owner\" varchar not null, \"expiration\" integer not null, primary key (\"key\"))"
+            },
+            {
+                "type": "table",
+                "name": "failed_jobs",
+                "tbl_name": "failed_jobs",
+                "sql": "CREATE TABLE \"failed_jobs\" (\"id\" integer primary key autoincrement not null, \"connection\" text not null, \"queue\" text not null, \"payload\" text not null, \"exception\" text not null, \"failed_at\" datetime not null default CURRENT_TIMESTAMP)"
+            },
+            {
+                "type": "table",
+                "name": "item_tag",
+                "tbl_name": "item_tag",
+                "sql": "CREATE TABLE \"item_tag\" (\"item_id\" integer not null, \"tag_id\" integer not null, \"created_at\" datetime, \"updated_at\" datetime, foreign key(\"item_id\") references \"items\"(\"id\") on delete cascade, foreign key(\"tag_id\") references \"items\"(\"id\") on delete cascade)"
+            },
+            {
+                "type": "index",
+                "name": "item_tag_item_id_index",
+                "tbl_name": "item_tag",
+                "sql": "CREATE INDEX \"item_tag_item_id_index\" on \"item_tag\" (\"item_id\")"
+            },
+            {
+                "type": "index",
+                "name": "item_tag_tag_id_index",
+                "tbl_name": "item_tag",
+                "sql": "CREATE INDEX \"item_tag_tag_id_index\" on \"item_tag\" (\"tag_id\")"
+            },
+            {
+                "type": "table",
+                "name": "items",
+                "tbl_name": "items",
+                "sql": "CREATE TABLE \"items\" (\"id\" integer primary key autoincrement not null, \"title\" varchar not null, \"colour\" varchar, \"icon\" varchar, \"url\" varchar not null, \"description\" text, \"pinned\" tinyint(1) not null default '0', \"order\" integer not null default '0', \"deleted_at\" datetime, \"created_at\" datetime, \"updated_at\" datetime, \"type\" integer not null default '0', \"user_id\" integer not null default '1', \"class\" varchar, \"appid\" varchar, \"appdescription\" text, \"role\" text)"
+            },
+            {
+                "type": "index",
+                "name": "items_type_index",
+                "tbl_name": "items",
+                "sql": "CREATE INDEX \"items_type_index\" on \"items\" (\"type\")"
+            },
+            {
+                "type": "index",
+                "name": "items_user_id_index",
+                "tbl_name": "items",
+                "sql": "CREATE INDEX \"items_user_id_index\" on \"items\" (\"user_id\")"
+            },
+            {
+                "type": "table",
+                "name": "jobs",
+                "tbl_name": "jobs",
+                "sql": "CREATE TABLE \"jobs\" (\"id\" integer primary key autoincrement not null, \"queue\" varchar not null, \"payload\" text not null, \"attempts\" integer not null, \"reserved_at\" integer, \"available_at\" integer not null, \"created_at\" integer not null)"
+            },
+            {
+                "type": "index",
+                "name": "jobs_queue_index",
+                "tbl_name": "jobs",
+                "sql": "CREATE INDEX \"jobs_queue_index\" on \"jobs\" (\"queue\")"
+            },
+            {
+                "type": "table",
+                "name": "migrations",
+                "tbl_name": "migrations",
+                "sql": "CREATE TABLE \"migrations\" (\"id\" integer primary key autoincrement not null, \"migration\" varchar not null, \"batch\" integer not null)"
+            },
+            {
+                "type": "table",
+                "name": "password_reset_tokens",
+                "tbl_name": "password_reset_tokens",
+                "sql": "CREATE TABLE \"password_reset_tokens\" (\"email\" varchar not null, \"token\" varchar not null, \"created_at\" datetime)"
+            },
+            {
+                "type": "index",
+                "name": "password_resets_email_index",
+                "tbl_name": "password_reset_tokens",
+                "sql": "CREATE INDEX \"password_resets_email_index\" on \"password_reset_tokens\" (\"email\")"
+            },
+            {
+                "type": "table",
+                "name": "setting_groups",
+                "tbl_name": "setting_groups",
+                "sql": "CREATE TABLE \"setting_groups\" (\"id\" integer primary key autoincrement not null, \"title\" varchar not null, \"order\" integer not null default '0')"
+            },
+            {
+                "type": "table",
+                "name": "setting_user",
+                "tbl_name": "setting_user",
+                "sql": "CREATE TABLE \"setting_user\" (\"setting_id\" integer not null, \"user_id\" integer not null, \"uservalue\" varchar, foreign key(\"setting_id\") references \"settings\"(\"id\") on delete cascade, foreign key(\"user_id\") references \"users\"(\"id\") on delete cascade, primary key (\"setting_id\", \"user_id\"))"
+            },
+            {
+                "type": "index",
+                "name": "setting_user_setting_id_index",
+                "tbl_name": "setting_user",
+                "sql": "CREATE INDEX \"setting_user_setting_id_index\" on \"setting_user\" (\"setting_id\")"
+            },
+            {
+                "type": "index",
+                "name": "setting_user_user_id_index",
+                "tbl_name": "setting_user",
+                "sql": "CREATE INDEX \"setting_user_user_id_index\" on \"setting_user\" (\"user_id\")"
+            },
+            {
+                "type": "table",
+                "name": "settings",
+                "tbl_name": "settings",
+                "sql": "CREATE TABLE \"settings\" (\"id\" integer primary key autoincrement not null, \"group_id\" integer not null default '0', \"key\" varchar not null, \"type\" varchar not null default 'text', \"options\" text, \"label\" varchar not null, \"value\" varchar, \"order\" varchar not null default '0', \"system\" tinyint(1) not null default '0')"
+            },
+            {
+                "type": "table",
+                "name": "users",
+                "tbl_name": "users",
+                "sql": "CREATE TABLE \"users\" (\"id\" integer primary key autoincrement not null, \"username\" varchar not null, \"email\" varchar not null, \"avatar\" varchar, \"password\" varchar, \"autologin\" varchar, \"public_front\" tinyint(1) not null default '0', \"remember_token\" varchar, \"created_at\" datetime, \"updated_at\" datetime)"
+            },
+            {
+                "type": "index",
+                "name": "users_autologin_index",
+                "tbl_name": "users",
+                "sql": "CREATE INDEX \"users_autologin_index\" on \"users\" (\"autologin\")"
+            },
+            {
+                "type": "index",
+                "name": "users_username_unique",
+                "tbl_name": "users",
+                "sql": "CREATE UNIQUE INDEX \"users_username_unique\" on \"users\" (\"username\")"
+            }
+        ],
+        "columns": {
+            "applications": [
+                {
+                    "cid": 0,
+                    "name": "appid",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 1,
+                    "name": "name",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "sha",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "icon",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 4,
+                    "name": "website",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 5,
+                    "name": "license",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 6,
+                    "name": "description",
+                    "type": "TEXT",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 7,
+                    "name": "enhanced",
+                    "type": "tinyint(1)",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 8,
+                    "name": "tile_background",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": "'dark'",
+                    "pk": 0
+                },
+                {
+                    "cid": 9,
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 10,
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 11,
+                    "name": "class",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "cache": [
+                {
+                    "cid": 0,
+                    "name": "key",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "value",
+                    "type": "TEXT",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "expiration",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "cache_locks": [
+                {
+                    "cid": 0,
+                    "name": "key",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "owner",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "expiration",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "failed_jobs": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "connection",
+                    "type": "TEXT",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "queue",
+                    "type": "TEXT",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "payload",
+                    "type": "TEXT",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 4,
+                    "name": "exception",
+                    "type": "TEXT",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 5,
+                    "name": "failed_at",
+                    "type": "datetime",
+                    "notnull": 1,
+                    "dflt_value": "CURRENT_TIMESTAMP",
+                    "pk": 0
+                }
+            ],
+            "item_tag": [
+                {
+                    "cid": 0,
+                    "name": "item_id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 1,
+                    "name": "tag_id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "items": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "title",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "colour",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "icon",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 4,
+                    "name": "url",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 5,
+                    "name": "description",
+                    "type": "TEXT",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 6,
+                    "name": "pinned",
+                    "type": "tinyint(1)",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 7,
+                    "name": "order",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 8,
+                    "name": "deleted_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 9,
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 10,
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 11,
+                    "name": "type",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 12,
+                    "name": "user_id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": "'1'",
+                    "pk": 0
+                },
+                {
+                    "cid": 13,
+                    "name": "class",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 14,
+                    "name": "appid",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 15,
+                    "name": "appdescription",
+                    "type": "TEXT",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 16,
+                    "name": "role",
+                    "type": "TEXT",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "jobs": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "queue",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "payload",
+                    "type": "TEXT",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "attempts",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 4,
+                    "name": "reserved_at",
+                    "type": "INTEGER",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 5,
+                    "name": "available_at",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 6,
+                    "name": "created_at",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "migrations": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "migration",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "batch",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "password_reset_tokens": [
+                {
+                    "cid": 0,
+                    "name": "email",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 1,
+                    "name": "token",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "setting_groups": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "title",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "order",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                }
+            ],
+            "setting_user": [
+                {
+                    "cid": 0,
+                    "name": "setting_id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "user_id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 2
+                },
+                {
+                    "cid": 2,
+                    "name": "uservalue",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ],
+            "settings": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "group_id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "key",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": "'text'",
+                    "pk": 0
+                },
+                {
+                    "cid": 4,
+                    "name": "options",
+                    "type": "TEXT",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 5,
+                    "name": "label",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 6,
+                    "name": "value",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 7,
+                    "name": "order",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 8,
+                    "name": "system",
+                    "type": "tinyint(1)",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                }
+            ],
+            "users": [
+                {
+                    "cid": 0,
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 1
+                },
+                {
+                    "cid": 1,
+                    "name": "username",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 2,
+                    "name": "email",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 3,
+                    "name": "avatar",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 4,
+                    "name": "password",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 5,
+                    "name": "autologin",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 6,
+                    "name": "public_front",
+                    "type": "tinyint(1)",
+                    "notnull": 1,
+                    "dflt_value": "'0'",
+                    "pk": 0
+                },
+                {
+                    "cid": 7,
+                    "name": "remember_token",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 8,
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                },
+                {
+                    "cid": 9,
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "dflt_value": null,
+                    "pk": 0
+                }
+            ]
+        }
+    }
+}

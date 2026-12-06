@@ -13,7 +13,9 @@ use url::Url;
 
 use crate::{OxdallError, Result, config::Database};
 
+mod credentials;
 pub(crate) mod dashboard;
+pub(crate) use credentials::app_key;
 mod repositories;
 pub(crate) use dashboard::ItemWrite;
 #[doc(inline)]
@@ -38,6 +40,7 @@ enum Backend {
 pub struct OxdallDb {
     pub(crate) pool: AnyPool,
     backend: Backend,
+    credentials: credentials::Credentials,
 }
 
 const TABLES: &[&str] = &[
@@ -66,6 +69,30 @@ impl OxdallDb {
     /// Opens only a pre-existing, compatible database. SQLite is opened read-only.
     pub async fn open_existing(config: &Database) -> Result<Self> {
         Self::open(config, true).await
+    }
+
+    /// Configures read and write encryption for enhanced app descriptions.
+    /// The same Laravel `APP_KEY` is needed to read existing Oxdall envelopes
+    /// even if encryption for new writes has been disabled.
+    ///
+    /// ```no_run
+    /// # async fn example() -> oxdall::Result<()> {
+    /// let config = oxdall::config::Config::load("/config")?;
+    /// let db = oxdall::data::OxdallDb::connect(&config.database).await?
+    ///     .with_credentials(&config)?;
+    /// # Ok(()) }
+    /// ```
+    pub fn with_credentials(mut self, config: &crate::config::Config) -> Result<Self> {
+        self.credentials = credentials::Credentials::from_config(config)?;
+        Ok(self)
+    }
+
+    fn decode_item(&self, mut item: Item) -> Result<Item> {
+        item.description = item
+            .description
+            .map(|value| self.credentials.read(value))
+            .transpose()?;
+        Ok(item)
     }
 
     async fn open(config: &Database, inspect: bool) -> Result<Self> {
@@ -114,6 +141,7 @@ impl OxdallDb {
                     .map_err(|_| OxdallError::DatabaseConnect)?;
                 Self {
                     pool,
+                    credentials: credentials::Credentials::default(),
                     backend: Backend::Sqlite,
                 }
             }
@@ -126,6 +154,8 @@ impl OxdallDb {
                 database,
                 username,
                 password,
+                ssl_mode,
+                ssl_ca,
             } => {
                 let mut url = Url::parse("mysql://localhost").map_err(|_| OxdallError::DatabaseConnect)?;
                 url.set_host(Some(host))
@@ -141,6 +171,11 @@ impl OxdallDb {
                     .map_err(|_| OxdallError::DatabaseConnect)?
                     .clear()
                     .push(database);
+                url.query_pairs_mut().append_pair("ssl-mode", ssl_mode.as_str());
+                if let Some(ca) = ssl_ca {
+                    let ca = ca.to_str().ok_or(OxdallError::DatabaseConnect)?;
+                    url.query_pairs_mut().append_pair("ssl-ca", ca);
+                }
                 let options =
                     AnyConnectOptions::from_str(url.as_str()).map_err(|_| OxdallError::DatabaseConnect)?;
                 let pool = AnyPoolOptions::new()
@@ -150,6 +185,7 @@ impl OxdallDb {
                     .map_err(|_| OxdallError::DatabaseConnect)?;
                 Self {
                     pool,
+                    credentials: credentials::Credentials::default(),
                     backend: Backend::Mysql,
                 }
             }

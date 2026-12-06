@@ -418,6 +418,7 @@ async fn proxy_identity_and_roles_require_trusted_peer_and_host() {
         ("TRUSTED_PROXIES", "10.22.0.0/16,2001:4860::1"),
         ("TRUSTED_HOSTS", "dash.example.test"),
         ("AUTH_ROLES_HEADER", "x-fixture-role"),
+        ("AUTH_ROLES_ENABLE", "true"),
     ])
     .await;
     f.protect(1, false).await;
@@ -888,4 +889,201 @@ async fn svg_upload_legacy_serving_background_and_blocked_lookups() {
         get(&app, "/items/websitelookup/!!!").await.0,
         StatusCode::TOO_MANY_REQUESTS
     );
+}
+
+#[tokio::test]
+async fn role_mode_scopes_labelled_and_unlabelled_items() {
+    for enabled in ["false", "true"] {
+        let f = Fixture::new(&[
+            ("AUTH_ROLES_ENABLE", enabled),
+            ("TRUSTED_PROXIES", "10.0.0.2"),
+            ("TRUSTED_HOSTS", "dash.example.test"),
+        ])
+        .await;
+        let labelled =
+            f.db.insert_tile("Labelled tile", "https://example.test", 0, None, None)
+                .await
+                .unwrap();
+        let unlabelled =
+            f.db.insert_tile("Unlabelled tile", "https://example.test", 1, None, None)
+                .await
+                .unwrap();
+        sqlx::query("UPDATE items SET role='operator', pinned=1 WHERE id=?")
+            .bind(labelled)
+            .execute(&f.pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE items SET pinned=1 WHERE id=?")
+            .bind(unlabelled)
+            .execute(&f.pool)
+            .await
+            .unwrap();
+        let app = f.router();
+        let host = [("host", "dash.example.test")];
+        let roles = [host[0], ("remote-groups", "operator")];
+        for (peer, headers, matches_role) in [
+            ("10.0.0.2:1", &host[..], false),
+            ("10.0.0.3:1", &roles[..], false),
+            ("10.0.0.2:1", &roles[..], true),
+        ] {
+            let see_labelled = enabled == "false" || matches_role;
+            for path in ["/search/items", "/"] {
+                let response = request(&app, "GET", path, headers, Body::empty(), Some(peer)).await;
+                assert_eq!(response.0, StatusCode::OK);
+                assert_eq!(response.2.contains("Labelled tile"), see_labelled, "{path}");
+                assert_eq!(
+                    response.2.contains("Unlabelled tile"),
+                    enabled == "false",
+                    "{path}"
+                );
+            }
+            let edit = request(
+                &app,
+                "GET",
+                &format!("/items/{labelled}/edit"),
+                headers,
+                Body::empty(),
+                Some(peer),
+            )
+            .await;
+            assert_eq!(
+                edit.0,
+                if see_labelled {
+                    StatusCode::OK
+                } else {
+                    StatusCode::NOT_FOUND
+                }
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn unknown_trusted_proxy_user_never_falls_back() {
+    let f = Fixture::new(&[
+        ("TRUSTED_PROXIES", "10.0.0.2"),
+        ("TRUSTED_HOSTS", "dash.example.test"),
+    ])
+    .await;
+    let app = f.router();
+    let session = get(&app, "/").await.session();
+    let host = ("host", "dash.example.test");
+    let unknown = ("remote_user", "unknown");
+    let cookie = ("cookie", session.cookie.as_str());
+    for (headers, expected) in [
+        (&[host, unknown][..], StatusCode::FORBIDDEN),
+        (&[host, unknown, cookie][..], StatusCode::FORBIDDEN),
+        (&[host, cookie][..], StatusCode::OK),
+    ] {
+        let response = request(
+            &app,
+            "GET",
+            "/search/items",
+            headers,
+            Body::empty(),
+            Some("10.0.0.2:1"),
+        )
+        .await;
+        assert_eq!(response.0, expected);
+    }
+}
+
+#[tokio::test]
+async fn profile_basic_counts_failures_but_not_successes_per_peer_and_user() {
+    let fixture = Fixture::new(&[]).await;
+    fixture.protect(1, false).await;
+    let app = fixture.router();
+    let good = format!("Basic {}", STANDARD.encode(format!("admin:{PASSWORD}")));
+    let bad = format!("Basic {}", STANDARD.encode("admin:incorrect"));
+    let other = format!("Basic {}", STANDARD.encode("another:incorrect"));
+    for (peer, credential, status) in std::iter::repeat_n(("10.0.0.2:1", &good, StatusCode::OK), 12)
+        .chain(std::iter::repeat_n(
+            ("10.0.0.2:1", &bad, StatusCode::UNAUTHORIZED),
+            10,
+        ))
+        .chain([
+            ("10.0.0.2:2", &bad, StatusCode::TOO_MANY_REQUESTS),
+            ("10.0.0.2:1", &other, StatusCode::UNAUTHORIZED),
+            ("10.0.0.3:1", &bad, StatusCode::UNAUTHORIZED),
+        ])
+    {
+        let response = request(
+            &app,
+            "GET",
+            "/search/items",
+            &[("authorization", credential)],
+            Body::empty(),
+            Some(peer),
+        )
+        .await;
+        assert_eq!(response.0, status);
+    }
+}
+
+#[tokio::test]
+async fn saved_locale_overrides_accept_language_then_falls_back() {
+    let f = Fixture::new(&[]).await;
+    let app = f.router();
+    f.db.set_setting_override(5, 1, Some("nl")).await.unwrap();
+    let response = call(&app, "GET", "/", &[("accept-language", "de")], "").await;
+    assert!(response.2.contains(r#"<html lang="nl">"#), "{}", response.2);
+    assert!(response.2.contains("Home-dashboard"), "{}", response.2);
+    f.db.set_setting_override(5, 1, None).await.unwrap();
+    let response = call(&app, "GET", "/", &[("accept-language", "de-AT")], "").await;
+    assert!(response.2.contains(r#"<html lang="de">"#));
+    let response = get(&app, "/").await;
+    assert!(response.2.contains(r#"<html lang="en">"#));
+}
+
+#[tokio::test]
+async fn invalid_ajax_tag_does_not_change_pin_state() {
+    let f = Fixture::new(&[]).await;
+    let id =
+        f.db.insert_tile("Tile", "https://example.test", 1, None, None)
+            .await
+            .unwrap();
+    let app = f.router();
+    let client = get(&app, "/").await.session();
+    for tag in [id, 9999] {
+        assert_eq!(
+            client
+                .form(&app, &format!("/items/pintoggle/{id}/1/{tag}"), &[])
+                .await
+                .0,
+            StatusCode::NOT_FOUND
+        );
+        assert!(!f.db.item(id).await.unwrap().unwrap().pinned);
+    }
+}
+
+#[tokio::test]
+async fn secure_cookies_trust_only_a_single_https_proto_from_the_direct_proxy() {
+    let f = Fixture::new(&[("TRUSTED_PROXIES", "10.0.0.2")]).await;
+    f.protect(1, false).await;
+    let app = f.router();
+    for (peer, headers, secure) in [
+        ("10.0.0.2:1", &[("x-forwarded-proto", "https")][..], true),
+        ("10.0.0.3:1", &[("x-forwarded-proto", "https")][..], false),
+        ("10.0.0.2:1", &[("x-forwarded-proto", "http,https")][..], false),
+        (
+            "10.0.0.2:1",
+            &[("x-forwarded-proto", "http"), ("x-forwarded-proto", "https")][..],
+            false,
+        ),
+    ] {
+        let response = request(
+            &app,
+            "GET",
+            &format!("/autologin/{UUID}"),
+            headers,
+            Body::empty(),
+            Some(peer),
+        )
+        .await;
+        let cookies: Vec<_> = response.1.get_all(header::SET_COOKIE).iter().collect();
+        assert_eq!(cookies.len(), 2);
+        for cookie in cookies {
+            assert_eq!(cookie.to_str().unwrap().contains("; Secure"), secure);
+        }
+    }
 }

@@ -47,6 +47,7 @@ const ENV_LIMIT: usize = 1024 * 1024;
 const TLS_LIMIT: usize = 4 * 1024 * 1024;
 const SEARCH_PROVIDERS: &[u8] = include_bytes!("../resources/searchproviders.yaml");
 const CONNECTIONS: u32 = 128;
+const CONNECTION_DEADLINE: Duration = Duration::from_secs(30);
 
 /// Container startup failures. Errors do not include secret contents.
 #[derive(Debug, Error)]
@@ -521,10 +522,10 @@ impl Bootstrap {
             );
         }
         tokio::select! {
-            result = serve_listener(&http, None, &router, &slots) => result.map_err(OxdallError::from)?,
+            result = serve_listener(&http, None, &router, &slots, CONNECTION_DEADLINE) => result.map_err(OxdallError::from)?,
             result = async {
                 if let Some((listener, tls)) = https.as_ref().zip(self.tls) {
-                    serve_listener(listener, Some(TlsAcceptor::from(tls)), &router, &slots).await
+                    serve_listener(listener, Some(TlsAcceptor::from(tls)), &router, &slots, CONNECTION_DEADLINE).await
                 } else {
                     std::future::pending().await
                 }
@@ -553,6 +554,7 @@ async fn serve_listener(
     tls: Option<TlsAcceptor>,
     router: &Router,
     slots: &Arc<Semaphore>,
+    deadline: Duration,
 ) -> io::Result<()> {
     loop {
         let (stream, peer) = listener.accept().await?;
@@ -562,14 +564,20 @@ async fn serve_listener(
         let (tls, router) = (tls.clone(), router.clone());
         tokio::spawn(async move {
             let _permit = permit;
-            if let Some(tls) = tls {
-                if let Ok(Ok(stream)) = tokio::time::timeout(Duration::from_secs(5), tls.accept(stream)).await
-                {
-                    serve_stream(stream, peer, router).await;
+            // Bound the entire connection, including request body reads and
+            // socket writes after the handler has produced a response.
+            let _ = tokio::time::timeout(deadline, async {
+                if let Some(tls) = tls {
+                    if let Ok(Ok(stream)) =
+                        tokio::time::timeout(Duration::from_secs(5), tls.accept(stream)).await
+                    {
+                        serve_stream(stream, peer, router, true).await;
+                    }
+                } else {
+                    serve_stream(stream, peer, router, false).await;
                 }
-            } else {
-                serve_stream(stream, peer, router).await;
-            }
+            })
+            .await;
         });
     }
 }
@@ -578,9 +586,11 @@ async fn serve_stream(
     stream: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
     peer: SocketAddr,
     router: Router,
+    tls: bool,
 ) {
     let service = service_fn(move |mut request: hyper::Request<hyper::body::Incoming>| {
         request.extensions_mut().insert(ConnectInfo(peer));
+        request.extensions_mut().insert(web::RequestIsTls(tls));
         router.clone().oneshot(request.map(axum::body::Body::new))
     });
     let _ = http1::Builder::new()
@@ -623,5 +633,57 @@ mod tests {
         assert!(
             matches!(bootstrap.config.database, Database::Mysql { password, .. } if password == "file value ")
         );
+    }
+    #[tokio::test]
+    async fn stalled_body_expires_and_releases_connection_slot() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let slots = Arc::new(Semaphore::new(1));
+        let shared = slots.clone();
+        let server = tokio::spawn(async move {
+            let router = Router::new().route(
+                "/",
+                axum::routing::post(|body: axum::body::Bytes| async move { body }),
+            );
+            serve_listener(&listener, None, &router, &shared, Duration::from_millis(300))
+                .await
+                .unwrap();
+        });
+        let mut stalled = tokio::net::TcpStream::connect(addr).await.unwrap();
+        stalled
+            .write_all(b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\na")
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while slots.available_permits() != 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        let mut response = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), stalled.read_to_end(&mut response))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(response.is_empty());
+        let permit = tokio::time::timeout(Duration::from_secs(2), slots.acquire())
+            .await
+            .unwrap()
+            .unwrap();
+        drop(permit);
+        let mut next = tokio::net::TcpStream::connect(addr).await.unwrap();
+        next.write_all(b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\nok")
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), next.read_to_end(&mut response))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(response.starts_with(b"HTTP/1.1 200"));
+        assert!(response.ends_with(b"ok"));
+        server.abort();
     }
 }

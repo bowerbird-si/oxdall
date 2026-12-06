@@ -422,11 +422,13 @@ impl OxdallDb {
     /// Ownership/visibility must be checked separately at the HTTP boundary.
     pub async fn item(&self, id: i64) -> Result<Option<Item>> {
         let sql = format!("{} WHERE id = ? AND deleted_at IS NULL", Item::SELECT);
-        Ok(sqlx::query(sqlx::AssertSqlSafe(sql))
+        sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(id)
             .try_map(Item::decode)
             .fetch_optional(&self.pool)
-            .await?)
+            .await?
+            .map(|item| self.decode_item(item))
+            .transpose()
     }
 
     /// Lists the live tiles and tags visible to a user, including shared items.
@@ -435,11 +437,14 @@ impl OxdallDb {
             "{} WHERE deleted_at IS NULL AND (user_id = 0 OR user_id = ?) ORDER BY `order`, id",
             Item::SELECT
         );
-        Ok(sqlx::query(sqlx::AssertSqlSafe(sql))
+        sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(user_id)
             .try_map(Item::decode)
             .fetch_all(&self.pool)
-            .await?)
+            .await?
+            .into_iter()
+            .map(|item| self.decode_item(item))
+            .collect()
     }
 
     /// Inserts a basic app tile, returning its assigned ID (PHP `Item::create`).
@@ -451,6 +456,7 @@ impl OxdallDb {
         appid: Option<&str>,
         config: Option<&str>,
     ) -> Result<i64> {
+        let config = config.map(|value| self.credentials.write(value)).transpose()?;
         let result = sqlx::query("INSERT INTO items (title, url, user_id, appid, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
             .bind(title).bind(url).bind(user_id).bind(appid).bind(config).execute(&self.pool).await?;
         result

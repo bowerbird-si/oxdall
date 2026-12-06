@@ -12,6 +12,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 oxdall = { path = "../crates/oxdall" }
 tempfile = "3"
+url = "2"
 
 # Keep the fuzz crate out of the main workspace.
 [workspace]

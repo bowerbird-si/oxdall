@@ -37,13 +37,13 @@ pub(crate) struct StatTile {
     pub pairs: Vec<StatPair>,
 }
 
-enum Data {
+pub(crate) enum Data {
     Json(Value),
     Xml(String),
 }
 
 impl Data {
-    fn get(&self, path: &str) -> Option<Value> {
+    pub(crate) fn get(&self, path: &str) -> Option<Value> {
         match self {
             Self::Json(value) => at(value, path).cloned(),
             Self::Xml(xml) => xml_at(xml, path).map(Value::String),
@@ -55,14 +55,14 @@ pub(crate) async fn run(
     spec: &AppSpec,
     config: &Config,
     base: Url,
-    loopback: bool,
+    allow_internal: bool,
     global_ignore_tls: bool,
     testing: bool,
 ) -> Result<StatTile, ConnectorError> {
     let mut poll = Poll {
         base,
         jar: spec.cookies.then(Jar::default),
-        loopback,
+        allow_internal,
         ignore_tls: global_ignore_tls || spec::truth(config.get("ignore_tls")),
         remaining: MAX_BODY,
     };
@@ -225,7 +225,7 @@ async fn call(
     if !reply.status.is_success() {
         return Err(ConnectorError::Request);
     }
-    let data = decode(&reply, &step.response)?;
+    let data = decode(&reply.bytes, &step.response)?;
     if let Some(check) = &step.check {
         let actual = data.get(&check.path).filter(|v| !v.is_null());
         let valid = if check.absent {
@@ -319,16 +319,19 @@ fn request_body(
     Ok(bytes)
 }
 
-fn decode(reply: &Reply, kind: &spec::ResponseType) -> Result<Data, ConnectorError> {
+pub(crate) fn decode(bytes: &[u8], kind: &spec::ResponseType) -> Result<Data, ConnectorError> {
+    if bytes.len() > MAX_BODY {
+        return Err(ConnectorError::Response);
+    }
     Ok(match kind {
         spec::ResponseType::Json => {
-            Data::Json(serde_json::from_slice(&reply.bytes).map_err(|_| ConnectorError::Response)?)
+            Data::Json(serde_json::from_slice(bytes).map_err(|_| ConnectorError::Response)?)
         }
         spec::ResponseType::Text => Data::Json(json!(
-            std::str::from_utf8(&reply.bytes).map_err(|_| ConnectorError::Response)?
+            std::str::from_utf8(bytes).map_err(|_| ConnectorError::Response)?
         )),
         spec::ResponseType::Xml => {
-            let xml = std::str::from_utf8(&reply.bytes).map_err(|_| ConnectorError::Response)?;
+            let xml = std::str::from_utf8(bytes).map_err(|_| ConnectorError::Response)?;
             xml_doc(xml).ok_or(ConnectorError::Response)?;
             Data::Xml(xml.to_owned())
         }

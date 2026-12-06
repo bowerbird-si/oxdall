@@ -10,7 +10,9 @@ Run `scripts/kit parity check` in the pinned environment. To retain a disposable
 PHP SQLite snapshot locally, run `conformance/generate.sh /tmp/heimdall-m0.sqlite`
 with PHP, cURL, PDO SQLite and Intl available. Then set
 `TEST_HEIMDALL_SQLITE_FIXTURE=/tmp/heimdall-m0.sqlite` when running the Rust tests.
-The harness checks facts directly and does not commit SQLite files or count
+The harness records two PHP-generated JSON snapshots under `fixtures/`: one for
+the SQLite tables, columns and indexes and one for the seeded settings, groups,
+root item, user and migration ledger. It does not commit SQLite files or count
 synthetic inputs as generated PHP fixtures.
 
 For the container swap suite, run `cargo test --locked --test m3_container_swap`.

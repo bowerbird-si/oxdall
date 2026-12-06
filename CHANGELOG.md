@@ -27,3 +27,19 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 ### Changed
 
 - Default builds include both SQLite and MySQL/MariaDB support.
+
+### Fixed
+
+- Refuse restricted nginx listeners and non-stock front-controller fallbacks at cutover.
+- Enforce opt-in proxy role filtering and reject unrecognized trusted proxy users.
+- Rate-limit failed Basic authentication, bound native connection lifetimes, and set
+  Secure on cookies issued over native HTTPS or a trusted HTTPS proxy.
+- Restrict private connector destinations to profile 1 or explicit opt-in. Bind all
+  saved connector fields to the original destination origin.
+- Apply saved locales per request and validate pin targets before writing.
+
+### Added configuration
+
+- Configurable MySQL TLS verification and optional AES-256-GCM encryption for new
+  connector descriptions. Existing plaintext data remains readable.
+- Pinned catalog metadata at `GET /single/{appid}` and corpus tests in the packaged crate.

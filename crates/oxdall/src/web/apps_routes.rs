@@ -25,6 +25,7 @@ use super::{Web, WebResult, auth::Access, internal};
 pub(super) fn routes() -> Router<Web> {
     Router::new()
         .route("/appload", post(appload))
+        .route("/single/{appid}", get(single))
         .route("/view/{name_view}", get(view))
         .route("/test_config", post(test_config))
         .route("/get_stats/{id}", get(stats))
@@ -79,6 +80,11 @@ fn metadata(state: &Web, id: &str, mut app: Value) -> Value {
         app["custom"] = json!(format!("{}.config", spec.name));
     }
     app
+}
+
+async fn single(State(state): State<Web>, Path(id): Path<String>) -> WebResult<Json<Value>> {
+    let app = state.apps.get(&id).ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(metadata(&state, &id, json!(app))))
 }
 
 async fn appload(
@@ -187,27 +193,22 @@ async fn test_config(
     let base = spec.base(&config, &input.url).ok_or(StatusCode::BAD_REQUEST)?;
     if let Some(item) = item {
         let saved = saved(&item);
+        let same_origin = spec
+            .base(&saved, &item.url)
+            .is_some_and(|url| url.origin() == base.origin());
         for field in &spec.fields {
-            if field.kind != FieldType::Secret || config.contains_key(&field.key) {
+            if config.contains_key(&field.key) {
                 continue;
             }
             if let Some(secret) = saved
                 .get(&field.key)
-                .filter(|v| v.as_str().is_some_and(|s| !s.is_empty()))
+                .filter(|v| field.accepts(v) && v.as_str() != Some(""))
             {
-                if spec
-                    .base(&saved, &item.url)
-                    .is_none_or(|url| url.origin() != base.origin())
-                {
+                if !same_origin {
                     return Err(StatusCode::FORBIDDEN);
                 }
                 config.insert(field.key.clone(), secret.clone());
             }
-        }
-        if !config.contains_key("username")
-            && let Some(username) = saved.get("username")
-        {
-            config.insert("username".into(), username.clone());
         }
     }
     spec.defaults(&mut config);
@@ -219,7 +220,7 @@ async fn test_config(
         spec,
         &config,
         base,
-        state.config.allow_internal_requests,
+        access.profile == 1 || state.config.allow_internal_requests,
         ignore_tls(&state).await,
         true,
     )
@@ -277,7 +278,7 @@ async fn stats_inner(state: Web, id: i64, access: Access) -> Option<Value> {
         spec,
         &config,
         base,
-        state.config.allow_internal_requests,
+        access.profile == 1 || state.config.allow_internal_requests,
         ignore_tls(&state).await,
         false,
     )

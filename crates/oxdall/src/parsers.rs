@@ -3,10 +3,10 @@
 //! These entrypoints back both HTTP request handling and the repository's
 //! `fuzz/` targets so every parser of untrusted input is exercised directly.
 
-use std::path::Path;
+use std::{net::IpAddr, path::Path};
 
 use crate::{
-    apps::{policy, spec},
+    apps::{engine, policy, spec},
     media::{fetch, geometric_bg, svg_sanitizer},
     nginx_gate::{self, HtpasswdStore, NginxAccessPolicy},
 };
@@ -39,6 +39,45 @@ pub fn is_allowed_http_url(raw: &str) -> bool {
 /// size cap, and `http`/`https` URL constraints.
 pub fn validate_import_json(bytes: &[u8]) -> bool {
     crate::web::exchange::validate_import_bytes(bytes)
+}
+
+/// Applies the connector address policy used for DNS results and each redirect.
+///
+/// ```
+/// use oxdall::parsers::check_destination_ip;
+/// assert!(!check_destination_ip(std::net::Ipv4Addr::LOCALHOST.into(), false));
+/// ```
+pub fn check_destination_ip(ip: IpAddr, allow_internal: bool) -> bool {
+    policy::permitted(ip, allow_internal)
+}
+
+/// Extracts a connector response field using the same JSON or XML paths as live polls.
+/// Returns `None` if decoding fails or the path does not exist.
+///
+/// ```
+/// use oxdall::parsers::extract_connector_response;
+/// assert_eq!(
+///     extract_connector_response(br#"{"count":3}"#, false, "count"),
+///     Some(serde_json::json!(3)),
+/// );
+/// ```
+pub fn extract_connector_response(bytes: &[u8], xml: bool, path: &str) -> Option<serde_json::Value> {
+    let kind = if xml {
+        spec::ResponseType::Xml
+    } else {
+        spec::ResponseType::Json
+    };
+    engine::decode(bytes, &kind).ok()?.get(path)
+}
+
+/// Parses Heimdall autocomplete suggestions, using XML for Google and JSON otherwise.
+///
+/// ```
+/// use oxdall::parsers::parse_autocomplete_response;
+/// assert_eq!(parse_autocomplete_response("bing", br#"["term",["one"]]"#), ["one"]);
+/// ```
+pub fn parse_autocomplete_response(provider: &str, bytes: &[u8]) -> Vec<String> {
+    crate::search::parse_suggestions(provider, bytes)
 }
 
 /// Parses an `.htpasswd` file without panicking.

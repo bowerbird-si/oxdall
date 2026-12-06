@@ -1,0 +1,1 @@
+<!DOCTYPE root [<!ENTITY x "hello">]><root><suggestion data="&x;"/></root>

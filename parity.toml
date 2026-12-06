@@ -23,7 +23,7 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 2
 source = "self"
 
 [parity]
@@ -54,14 +54,14 @@ core = true
 id = "config.nginx_access_gate"
 upstream = "Fail-closed /config/nginx/ access-control check before binding listeners"
 status = "covered"
-tests = ["crates/oxdall/tests/nginx.rs::nginx_synthetic_cases", "crates/oxdall/src/nginx_gate.rs::nginx_stock_and_unreferenced_htpasswd", "crates/oxdall/src/nginx_gate.rs::nginx_detects_auth_in_an_included_file", "crates/oxdall/src/nginx_gate.rs::nginx_unknown_policy_fails_closed", "crates/oxdall/src/web/mod.rs::nginx_http_basic_middleware_enforces_gate"]
+tests = ["crates/oxdall/tests/nginx.rs::nginx_synthetic_cases", "crates/oxdall/src/nginx_gate.rs::only_stock_wildcard_listeners_and_front_controller_fallbacks", "crates/oxdall/src/nginx_gate.rs::nginx_stock_and_unreferenced_htpasswd", "crates/oxdall/src/nginx_gate.rs::nginx_detects_auth_in_an_included_file", "crates/oxdall/src/nginx_gate.rs::nginx_unknown_policy_fails_closed", "crates/oxdall/src/web/mod.rs::nginx_http_basic_middleware_enforces_gate"]
 core = true
 
 [[ability]]
 id = "i18n.locales"
 upstream = "27 locales / 107 PHP language dictionaries exported via oxblade lang"
 status = "covered"
-tests = ["crates/oxdall/src/i18n.rs::embedded_locales_negotiate_replace_and_fall_back"]
+tests = ["crates/oxdall/src/i18n.rs::embedded_locales_negotiate_replace_and_fall_back", "crates/oxdall/tests/m1_dashboard.rs::saved_locale_overrides_accept_language_then_falls_back"]
 core = true
 
 [[ability]]
@@ -212,10 +212,10 @@ reason = "Security hardening: removes Heimdall CSRF exemptions and state-mutatin
 
 [[ability]]
 id = "assets.fontawesome_free"
-upstream = "Replace bundled Font Awesome Pro 5 assets with licensed Font Awesome Free"
+upstream = "Heimdall Font Awesome Pro 5 icons in the dashboard UI"
 status = "diverged"
 core = true
-reason = "Licence compliance: Font Awesome Pro cannot be redistributed in an MIT open-source package; all 24 UI classes and SCSS pseudo-elements are preserved."
+reason = "The same UI classes use system glyphs and CSS. No Font Awesome fonts are bundled."
 
 [[ability]]
 id = "assets.geometric_background"
@@ -223,3 +223,18 @@ upstream = "Independent MIT seeded geometric background replacing GPLv3 Triangli
 status = "diverged"
 core = false
 reason = "Licence compliance: GPLv3 Trianglify cannot be bundled in MIT distribution; preserves trianglify and trianglify_seed settings with deterministic SVG geometry."
+
+[[ability]]
+id = "apps.check_app_list"
+upstream = "Heimdall /check_app_list catalog refresh"
+status = "diverged"
+core = false
+reason = "Uses an embedded pinned 701-app catalog in place of remote refresh. It never fetches or executes remote PHP ZIPs."
+
+[[ability]]
+id = "apps.single_metadata"
+upstream = "Heimdall /single/{appid}"
+status = "diverged"
+tests = ["crates/oxdall/tests/m2_apps_engine.rs::single_returns_only_pinned_catalog_metadata"]
+core = false
+reason = "GET returns JSON metadata only for a pinned catalog entry or 404. It does not retrieve or install remote app code."

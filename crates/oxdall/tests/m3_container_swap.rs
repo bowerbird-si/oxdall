@@ -346,6 +346,8 @@ async fn unmanaged_nginx_fails_before_either_bind_unless_overridden() {
     let https = TcpListener::bind("127.0.0.1:0").unwrap();
     for rule in [
         "auth_request /check;",
+        "listen 127.0.0.1:80;",
+        "location / { try_files $uri =403; }",
         "allow 127.0.0.1; deny all;",
         "include /config/nginx/custom.conf;",
     ] {
@@ -567,4 +569,35 @@ fn cli_help_and_version_do_not_need_a_volume() {
         assert!(!output.stdout.is_empty());
     }
     assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn only_native_https_sets_secure_session_and_remember_cookies_on_http_app_url() {
+    let temp = volume();
+    let root = temp.path();
+    stock_nginx(root);
+    let server = Server::start(ephemeral(root).env("APP_URL", "http://localhost"), true);
+    let token = "d51555f2-d1aa-469b-8952-ed2e59b8ecc9";
+    let db = common::direct(&root.join("www/app.sqlite")).await;
+    sqlx::query("UPDATE users SET autologin=? WHERE id=1")
+        .bind(token)
+        .execute(&db)
+        .await
+        .unwrap();
+    let web = client(root);
+    for url in server.urls() {
+        let response = web.get(format!("{url}/autologin/{token}")).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        let cookies: Vec<_> = response.headers().get_all("set-cookie").iter().collect();
+        assert_eq!(cookies.len(), 2);
+        assert!(cookies[0].to_str().unwrap().starts_with("heimdall_session="));
+        assert!(cookies[1].to_str().unwrap().starts_with("heimdall_remember="));
+        for cookie in cookies {
+            assert_eq!(
+                cookie.to_str().unwrap().contains("; Secure"),
+                url.starts_with("https://")
+            );
+        }
+    }
+    server.stop();
 }

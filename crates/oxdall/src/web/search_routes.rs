@@ -167,7 +167,7 @@ async fn autocomplete(State(state): State<Web>, Query(input): Query<Input>) -> J
     match (SafeUrlFetcher {
         allow_internal: false,
     })
-    .fetch(&url, 128 * 1024)
+    .fetch(&url, search::MAX_AUTOCOMPLETE_BODY)
     .await
     {
         Ok(bytes) => Json(search::parse_suggestions(provider, &bytes)),

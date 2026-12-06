@@ -255,6 +255,16 @@ impl Scan<'_> {
                 self.stores.insert(target);
             }
             (_, "include", [target]) => self.include(path, scope, depth + 1, target)?,
+            (Scope::Server, "listen", [address, options @ ..]) if stock_listen(address, options) => (),
+            (
+                Scope::Server | Scope::RootLocation | Scope::PhpLocation,
+                "try_files",
+                [
+                    "$uri",
+                    "$uri/",
+                    "/index.php?$query_string" | "/index.php?$args" | "/index.php",
+                ],
+            ) => (),
             (_, _, _) if harmless(scope, name) => (),
             _ => return Err(unmanaged(path, "unknown or access-bearing nginx directive")),
         }
@@ -304,6 +314,16 @@ impl Scan<'_> {
     }
 }
 
+fn stock_listen(address: &str, options: &[&str]) -> bool {
+    matches!(address, "80" | "[::]:80" | "443" | "[::]:443")
+        && options.iter().enumerate().all(|(i, option)| {
+            matches!(
+                *option,
+                "ssl" | "http2" | "default_server" | "deferred" | "reuseport"
+            ) && !options[..i].contains(option)
+        })
+}
+
 fn harmless(scope: Scope, name: &str) -> bool {
     // Opt in deliberately. In particular proxy_pass, satisfy, limit_except,
     // map, if, auth_request, allow, and deny are never treated as harmless.
@@ -318,11 +338,9 @@ fn harmless(scope: Scope, name: &str) -> bool {
         Scope::Events => matches!(name, "worker_connections" | "multi_accept" | "use"),
         Scope::Http | Scope::Server | Scope::RootLocation | Scope::PhpLocation => matches!(
             name,
-            "listen"
-                | "server_name"
+            "server_name"
                 | "root"
                 | "index"
-                | "try_files"
                 | "access_log"
                 | "error_log"
                 | "log_format"
@@ -449,6 +467,35 @@ fn tokenize(text: &str) -> Option<Vec<Token>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_stock_wildcard_listeners_and_front_controller_fallbacks() {
+        let volume = tempfile::tempdir().unwrap();
+        let dir = volume.path().join("nginx/site-confs");
+        std::fs::create_dir_all(&dir).unwrap();
+        let site = dir.join("default.conf");
+        for (directive, allowed) in [
+            ("listen 80 default_server deferred;", true),
+            ("listen [::]:443 ssl http2 reuseport;", true),
+            ("listen 127.0.0.1:80;", false),
+            ("listen [::1]:443 ssl;", false),
+            ("listen 192.0.2.1:80;", false),
+            ("listen 8080;", false),
+            ("listen unix:/tmp/nginx.sock;", false),
+            ("listen 443 proxy_protocol;", false),
+            (
+                "location / { try_files $uri $uri/ /index.php?$query_string; }",
+                true,
+            ),
+            ("location / { try_files $uri $uri/ /index.php?$args; }", true),
+            ("location / { try_files $uri $uri/ /index.php; }", true),
+            ("location / { try_files $uri =403; }", false),
+            ("location / { try_files $uri $uri/ =404; }", false),
+        ] {
+            std::fs::write(&site, format!("server {{ {directive} }}")).unwrap();
+            assert_eq!(inspect(volume.path(), false).is_ok(), allowed, "{directive}");
+        }
+    }
 
     #[test]
     fn nginx_stock_and_unreferenced_htpasswd() {

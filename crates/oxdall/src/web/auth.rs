@@ -27,6 +27,9 @@ pub(super) struct Access {
     pub profile: i64,
     pub writable: bool,
     pub protected: bool,
+    pub roles_enabled: bool,
+    pub secure: bool,
+    pub accept_language: String,
     pub roles: HashSet<String>,
     pub csrf: String,
 }
@@ -34,7 +37,7 @@ pub(super) struct Access {
 impl Access {
     pub fn sees(&self, item: &Item) -> bool {
         (item.user_id == 0 || item.user_id == self.profile)
-            && (!super::has_roles(item) || item.role.as_ref().is_some_and(|r| self.roles.contains(r)))
+            && (!self.roles_enabled || item.role.as_ref().is_some_and(|r| self.roles.contains(r)))
     }
 
     pub fn edits(&self, item: &Item) -> bool {
@@ -42,30 +45,98 @@ impl Access {
     }
 }
 
-type RateKey = (Option<IpAddr>, i64);
+#[derive(Clone, Hash, PartialEq, Eq)]
+enum Bucket {
+    Login(i64),
+    Lookup(i64),
+    ProfileBasic(String),
+    NginxBasic(String),
+}
+
+type RateKey = (Option<IpAddr>, Bucket);
 type RateWindow = (Instant, u16);
 
 #[derive(Default)]
 pub(super) struct Limit(Mutex<HashMap<RateKey, RateWindow>>);
 
+pub(super) struct BasicAttempt<'a> {
+    limit: &'a Limit,
+    key: RateKey,
+    window: Instant,
+    failed: bool,
+}
+
+impl BasicAttempt<'_> {
+    pub fn failed(mut self) {
+        self.failed = true;
+    }
+}
+
+impl Drop for BasicAttempt<'_> {
+    fn drop(&mut self) {
+        if !self.failed
+            && let Ok(mut slots) = self.limit.0.lock()
+            && let Some((window, used)) = slots.get_mut(&self.key)
+            && *window == self.window
+        {
+            *used -= 1;
+            if *used == 0 {
+                slots.remove(&self.key);
+            }
+        }
+    }
+}
+
 impl Limit {
-    pub fn take(&self, peer: Option<IpAddr>, bucket: i64, max: u16) -> bool {
-        let Ok(mut slots) = self.0.lock() else {
-            return false;
-        };
+    // Reserve capacity before looking up or hashing a password, including concurrent attempts.
+    fn take(&self, key: RateKey, max: u16) -> Option<Instant> {
+        let mut slots = self.0.lock().ok()?;
         let now = Instant::now();
         slots.retain(|_, (time, _)| now.duration_since(*time) < Duration::from_secs(60));
-        let key = (peer, bucket);
         if slots.len() >= 4096 && !slots.contains_key(&key) {
-            return false;
+            return None;
         }
-        let (_, used) = slots.entry(key).or_insert((now, 0));
-        if *used == max {
-            return false;
+        let (window, used) = slots.entry(key).or_insert((now, 0));
+        if *used >= max {
+            return None;
         }
         *used += 1;
-        true
+        Some(*window)
     }
+
+    pub fn website_lookup(&self, peer: Option<IpAddr>, profile: i64) -> bool {
+        self.take((peer.map(|ip| ip.to_canonical()), Bucket::Lookup(profile)), 10)
+            .is_some()
+    }
+
+    pub fn basic_attempt(
+        &self,
+        peer: Option<IpAddr>,
+        username: &str,
+        nginx: bool,
+    ) -> WebResult<BasicAttempt<'_>> {
+        let name = username.to_ascii_lowercase();
+        let bucket = if nginx {
+            Bucket::NginxBasic(name)
+        } else {
+            Bucket::ProfileBasic(name)
+        };
+        let key = (peer.map(|ip| ip.to_canonical()), bucket);
+        let window = self.take(key.clone(), 10).ok_or(StatusCode::TOO_MANY_REQUESTS)?;
+        Ok(BasicAttempt {
+            limit: self,
+            key,
+            window,
+            failed: false,
+        })
+    }
+}
+
+pub(super) fn peer_address(request: &Request) -> Option<IpAddr> {
+    request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|v| v.0.ip())
 }
 
 fn one_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -74,10 +145,16 @@ fn one_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     (values.next().is_none() && !result.is_empty()).then_some(result)
 }
 
-fn trusted(state: &Web, headers: &HeaderMap, peer: Option<IpAddr>) -> bool {
-    let Some(peer) = peer.map(|ip| ip.to_canonical()) else {
-        return false;
-    };
+fn trusted_peer(state: &Web, peer: Option<IpAddr>) -> bool {
+    peer.map(|ip| ip.to_canonical()).is_some_and(|peer| {
+        state.config.trusted_proxies.iter().any(|entry| {
+            entry.parse::<IpAddr>().is_ok_and(|ip| ip.to_canonical() == peer)
+                || entry.parse::<ipnet::IpNet>().is_ok_and(|net| net.contains(&peer))
+        })
+    })
+}
+
+fn trusted_host(state: &Web, headers: &HeaderMap) -> bool {
     let Some(host) = one_header(headers, "host")
         .filter(|host| !host.contains('@'))
         .and_then(|host| host.parse::<Authority>().ok())
@@ -90,40 +167,46 @@ fn trusted(state: &Web, headers: &HeaderMap, peer: Option<IpAddr>) -> bool {
         } else {
             host.host().eq_ignore_ascii_case(entry)
         }
-    }) && state.config.trusted_proxies.iter().any(|entry| {
-        entry.parse::<IpAddr>().is_ok_and(|ip| ip.to_canonical() == peer)
-            || entry.parse::<ipnet::IpNet>().is_ok_and(|net| net.contains(&peer))
     })
 }
 
-async fn peer_identity(
-    state: &Web,
-    headers: &HeaderMap,
-    peer: Option<IpAddr>,
-) -> WebResult<(Option<User>, HashSet<String>)> {
-    if trusted(state, headers, peer) {
-        let name = one_header(headers, "remote_user");
-        if let Some(name) = name.filter(|name| name.len() <= 255)
-            && let Some(user) = state.db.user_by_name(name).await.map_err(internal)?
-            && user.username == name
-        {
-            let roles = one_header(headers, &state.config.trusted_role_header)
-                .unwrap_or("")
-                .split(&state.config.trusted_role_delimiter)
-                .map(str::trim)
-                .filter(|r| !r.is_empty())
-                .map(str::to_owned)
-                .collect();
-            return Ok((Some(user), roles));
-        }
+async fn proxy_identity(state: &Web, headers: &HeaderMap, trusted: bool) -> WebResult<Option<User>> {
+    if !trusted || !headers.contains_key("remote_user") {
+        return Ok(None);
     }
-    if let Some((name, password)) = basic(headers)
-        && let Some(user) = state.db.user_by_name(&name).await.map_err(internal)?
+    let name = one_header(headers, "remote_user")
+        .filter(|name| name.len() <= 255)
+        .ok_or(StatusCode::FORBIDDEN)?;
+    let user = state
+        .db
+        .user_by_name(name)
+        .await
+        .map_err(internal)?
+        .filter(|user| user.username == name)
+        .ok_or(StatusCode::FORBIDDEN)?;
+    Ok(Some(user))
+}
+
+async fn basic_identity(state: &Web, headers: &HeaderMap, peer: Option<IpAddr>) -> WebResult<Option<User>> {
+    let Some((name, password)) = basic(headers) else {
+        return Ok(None);
+    };
+    // A request behind the nginx gate has already proved these exact credentials
+    // and passed its limiter. The same header is not a second failed Basic attempt.
+    let attempt = if matches!(state.policy, crate::nginx_gate::NginxAccessPolicy::BasicAuth(_)) {
+        None
+    } else {
+        Some(state.limit.basic_attempt(peer, &name, false)?)
+    };
+    if let Some(user) = state.db.user_by_name(&name).await.map_err(internal)?
         && verify(state, &user, password).await?
     {
-        return Ok((Some(user), HashSet::new()));
+        return Ok(Some(user));
     }
-    Ok((None, HashSet::new()))
+    if let Some(attempt) = attempt {
+        attempt.failed();
+    }
+    Ok(None)
 }
 
 async fn verify(state: &Web, user: &User, password: Vec<u8>) -> WebResult<bool> {
@@ -168,6 +251,18 @@ fn accepts_json(request: &Request) -> bool {
 }
 
 async fn authorize(state: Web, mut request: Request, next: Next) -> WebResult<Response> {
+    let peer = peer_address(&request);
+    let from_proxy = trusted_peer(&state, peer);
+    let headers = request.headers();
+    let trusted = from_proxy && trusted_host(&state, headers);
+    let proxy_user = proxy_identity(&state, headers, trusted).await?;
+    let forwarded_tls = from_proxy
+        && one_header(headers, "x-forwarded-proto").is_some_and(|proto| proto.eq_ignore_ascii_case("https"));
+    let native_tls = request
+        .extensions()
+        .get::<super::RequestIsTls>()
+        .is_some_and(|tls| tls.0);
+    let secure = forwarded_tls || native_tls;
     let path = request.uri().path();
     let safe = matches!(*request.method(), Method::GET | Method::HEAD);
     let custom_asset = matches!(path, "/assets/custom.css" | "/assets/custom.js");
@@ -191,10 +286,21 @@ async fn authorize(state: Web, mut request: Request, next: Next) -> WebResult<Re
             || path.starts_with("/app-icons/")
             || path.starts_with("/item-icons/")
             || path.strip_prefix("/tag/").is_some_and(|v| !v.contains('/')));
-    let peer = request
-        .extensions()
-        .get::<ConnectInfo<SocketAddr>>()
-        .map(|v| v.0.ip());
+    let roles = if trusted && state.config.auth_roles_enable {
+        one_header(headers, &state.config.trusted_role_header)
+            .unwrap_or("")
+            .split(&state.config.trusted_role_delimiter)
+            .filter(|role| !role.is_empty())
+            .map(str::to_owned)
+            .collect()
+    } else {
+        HashSet::new()
+    };
+    let accept_language = one_header(headers, "accept-language").unwrap_or("").to_owned();
+    let identity = match proxy_user {
+        Some(user) => Some(user),
+        None => basic_identity(&state, headers, peer).await?,
+    };
     let saved = state.sessions.read(request.headers());
     let selected_id = saved.as_ref().map_or(1, |(v, _)| v.profile);
     let selected = match state.db.user(selected_id).await.map_err(internal)? {
@@ -206,7 +312,6 @@ async fn authorize(state: Web, mut request: Request, next: Next) -> WebResult<Re
             .map_err(internal)?
             .ok_or(StatusCode::UNAUTHORIZED)?,
     };
-    let (identity, roles) = peer_identity(&state, request.headers(), peer).await?;
     let profile = identity.as_ref().unwrap_or(&selected);
     let matching = saved.as_ref().filter(|(v, _)| v.profile == profile.id);
     let proof_valid = matching.and_then(|(v, _)| v.proof.as_deref()).is_some_and(|v| {
@@ -319,11 +424,16 @@ async fn authorize(state: Web, mut request: Request, next: Next) -> WebResult<Re
         writable,
         csrf: csrf.clone(),
         roles,
+        secure,
+        accept_language,
+        roles_enabled: state.config.auth_roles_enable,
     });
     let mut response = next.run(request).await;
     if !response.headers().contains_key(header::SET_COOKIE) {
         if usable.is_none() || usable.is_some_and(|(_, remembered)| *remembered) {
-            state.sessions.set_session(response.headers_mut(), &claims);
+            state
+                .sessions
+                .set_session(response.headers_mut(), &claims, secure);
         }
         if let Ok(value) = csrf.parse() {
             response.headers_mut().insert("x-csrf-token", value);
@@ -388,7 +498,11 @@ pub(super) async fn login(
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     Form(input): Form<Login>,
 ) -> WebResult<Response> {
-    if !state.limit.take(peer.map(|v| v.0.0.ip()), access.profile, 10) {
+    let key = (
+        peer.map(|v| v.0.0.ip().to_canonical()),
+        Bucket::Login(access.profile),
+    );
+    if state.limit.take(key, 10).is_none() {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
     let user = state
@@ -400,14 +514,18 @@ pub(super) async fn login(
     if !verify(&state, &user, input.password.into_bytes()).await? {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    transition(&state, user.id, Some(&user))
+    transition(&state, user.id, Some(&user), access.secure)
 }
 
-pub(super) async fn select(State(state): State<Web>, Path(id): Path<i64>) -> WebResult<Response> {
+pub(super) async fn select(
+    State(state): State<Web>,
+    Extension(access): Extension<Access>,
+    Path(id): Path<i64>,
+) -> WebResult<Response> {
     if state.db.user(id).await.map_err(internal)?.is_none() {
         return Err(StatusCode::NOT_FOUND);
     }
-    transition(&state, id, None)
+    transition(&state, id, None, access.secure)
 }
 
 pub(super) async fn logout(
@@ -422,10 +540,14 @@ pub(super) async fn logout(
             .await
             .map_err(internal)?;
     }
-    transition(&state, access.profile, None)
+    transition(&state, access.profile, None, access.secure)
 }
 
-pub(super) async fn autologin(State(state): State<Web>, Path(token): Path<String>) -> WebResult<Response> {
+pub(super) async fn autologin(
+    State(state): State<Web>,
+    Extension(access): Extension<Access>,
+    Path(token): Path<String>,
+) -> WebResult<Response> {
     if token.len() != 36 || !Uuid::parse_str(&token).is_ok_and(|id| !id.is_nil()) {
         return Err(StatusCode::NOT_FOUND);
     }
@@ -435,17 +557,19 @@ pub(super) async fn autologin(State(state): State<Web>, Path(token): Path<String
         .await
         .map_err(internal)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    transition(&state, user.id, Some(&user))
+    transition(&state, user.id, Some(&user), access.secure)
 }
 
-fn transition(state: &Web, profile: i64, proof: Option<&User>) -> WebResult<Response> {
+fn transition(state: &Web, profile: i64, proof: Option<&User>, secure: bool) -> WebResult<Response> {
     let claims = state.sessions.claims(profile, proof).map_err(internal)?;
     let mut response =
         Redirect::to(&state.path(if proof.is_some() { "/" } else { "/login" })).into_response();
-    state.sessions.set_session(response.headers_mut(), &claims);
     state
         .sessions
-        .set_remember(response.headers_mut(), proof.map(|_| &claims));
+        .set_session(response.headers_mut(), &claims, secure);
+    state
+        .sessions
+        .set_remember(response.headers_mut(), proof.map(|_| &claims), secure);
     response.headers_mut().insert(
         header::REFERRER_POLICY,
         axum::http::HeaderValue::from_static("no-referrer"),

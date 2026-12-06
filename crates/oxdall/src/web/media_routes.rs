@@ -277,7 +277,10 @@ async fn lookup(
     Path(raw): Path<String>,
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
 ) -> WebResult<Json<Value>> {
-    if !state.limit.take(peer.map(|v| v.0.0.ip()), -access.profile, 10) {
+    if !state
+        .limit
+        .website_lookup(peer.map(|v| v.0.0.ip()), access.profile)
+    {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
     if raw.len() > 8192 {

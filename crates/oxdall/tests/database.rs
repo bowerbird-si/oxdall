@@ -206,6 +206,8 @@ async fn mysql_schema_and_repositories() {
         database: schema.clone(),
         username: url.username().to_owned(),
         password: url.password().unwrap_or("").to_owned(),
+        ssl_mode: Default::default(),
+        ssl_ca: None,
     };
     let db = OxdallDb::connect(&database).await.unwrap();
     let raw = sqlx::MySqlPool::connect(url.as_str()).await.unwrap();
@@ -245,4 +247,101 @@ async fn mysql_schema_and_repositories() {
             .await
             .unwrap();
     }
+}
+
+#[tokio::test]
+async fn credential_encryption_writes_envelopes_and_reads_legacy_json() {
+    use oxdall::config::Config;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("credentials.sqlite");
+    let plain = OxdallDb::connect(&Database::sqlite(&path)).await.unwrap();
+    let value = r#"{"api_key":"synthetic"}"#;
+    let legacy = plain
+        .insert_tile("Legacy", "https://example.test", 1, None, Some(value))
+        .await
+        .unwrap();
+    let config = Config::from_sources(
+        dir.path(),
+        dir.path().join(".env"),
+        [
+            ("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            ("OXDALL_ENCRYPT_CREDENTIALS", "true"),
+        ],
+    )
+    .unwrap();
+    let encrypted = plain.clone().with_credentials(&config).unwrap();
+    assert_eq!(
+        encrypted
+            .item(legacy)
+            .await
+            .unwrap()
+            .unwrap()
+            .description
+            .as_deref(),
+        Some(value)
+    );
+    let first = encrypted
+        .insert_tile("First", "https://example.test", 1, None, Some(value))
+        .await
+        .unwrap();
+    let second = encrypted
+        .insert_tile("Second", "https://example.test", 1, None, Some(value))
+        .await
+        .unwrap();
+    let raw = common::direct(&path).await;
+    let stored: Vec<String> =
+        sqlx::query_scalar("SELECT description FROM items WHERE id IN (?, ?, ?) ORDER BY id")
+            .bind(legacy)
+            .bind(first)
+            .bind(second)
+            .fetch_all(&raw)
+            .await
+            .unwrap();
+    assert_eq!(stored[0], value);
+    assert!(
+        stored[1..]
+            .iter()
+            .all(|row| row.starts_with("oxdall:v1:") && !row.contains("synthetic"))
+    );
+    assert_ne!(stored[1], stored[2]);
+    assert!(
+        encrypted
+            .visible_items(1)
+            .await
+            .unwrap()
+            .iter()
+            .filter(|item| item.id != 0)
+            .all(|item| item.description.as_deref() == Some(value))
+    );
+    assert!(matches!(
+        plain.item(first).await,
+        Err(oxdall::OxdallError::CredentialEnvelope)
+    ));
+    let mut decrypt_only = config;
+    decrypt_only.encrypt_credentials = false;
+    assert_eq!(
+        plain
+            .with_credentials(&decrypt_only)
+            .unwrap()
+            .item(second)
+            .await
+            .unwrap()
+            .unwrap()
+            .description
+            .as_deref(),
+        Some(value)
+    );
+    let mut corrupted = stored[1].as_bytes().to_vec();
+    corrupted[12] = if corrupted[12] == b'A' { b'B' } else { b'A' };
+    sqlx::query("UPDATE items SET description=? WHERE id=?")
+        .bind(String::from_utf8(corrupted).unwrap())
+        .bind(first)
+        .execute(&raw)
+        .await
+        .unwrap();
+    assert!(matches!(
+        encrypted.item(first).await,
+        Err(oxdall::OxdallError::CredentialEnvelope)
+    ));
 }

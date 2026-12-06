@@ -136,31 +136,7 @@ async fn import(
     {
         return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
     }
-    if body.len() > 1024 * 1024 {
-        return Err(StatusCode::PAYLOAD_TOO_LARGE);
-    }
-    let items = match serde_json::from_slice::<Incoming>(&body).map_err(|_| StatusCode::BAD_REQUEST)? {
-        Incoming::One(item) => vec![item],
-        Incoming::Many(items) => items,
-    };
-    if items.len() > 500
-        || items.iter().any(|i| {
-            i.title.trim().is_empty()
-                || i.title.chars().count() > 255
-                || i.url.len() > 2048
-                || http_url(&i.url).is_none()
-                || i.pinned.checked().is_none()
-                || i.tags.len() > 100
-                || i.colour.as_ref().is_some_and(|v| v.len() > 255)
-                || i.appid.as_ref().is_some_and(|v| v.len() > 255)
-                || i.tags.iter().any(|t| match t {
-                    Tag::Number(n) => *n != 0,
-                    Tag::Title(v) => v.chars().count() > 255,
-                })
-        })
-    {
-        return Err(StatusCode::BAD_REQUEST);
-    }
+    let items = validate_import_payload(&body)?;
     let visible = state.db.visible_items(access.profile).await.map_err(internal)?;
     let mut resolved = std::collections::BTreeMap::<String, i64>::new();
     for tag in visible
@@ -178,7 +154,7 @@ async fn import(
         .map_err(crate::OxdallError::from)
         .map_err(internal)?;
     for item in items {
-        create_item(&mut tx, &access, item, &mut resolved, &state.apps).await?;
+        create_item(&state, &mut tx, &access, item, &mut resolved).await?;
     }
     tx.commit()
         .await
@@ -188,11 +164,11 @@ async fn import(
 }
 
 async fn create_item(
+    state: &Web,
     tx: &mut Transaction<'_, Any>,
     access: &Access,
     item: Transfer,
     resolved: &mut std::collections::BTreeMap<String, i64>,
-    catalog: &crate::apps::catalog::Catalog,
 ) -> WebResult<()> {
     let mut parents = Vec::new();
     for tag in item.tags {
@@ -222,7 +198,11 @@ async fn create_item(
                 pinned: false,
                 order: 0,
             };
-            let id = store::create(tx, access.profile, &new).await.map_err(internal)?;
+            let id = state
+                .db
+                .create(tx, access.profile, &new)
+                .await
+                .map_err(internal)?;
             resolved.insert(tag.to_owned(), id);
             id
         };
@@ -233,6 +213,7 @@ async fn create_item(
     if parents.is_empty() {
         parents.push(0);
     }
+    let catalog = &state.apps;
     let app = match item.appid.as_deref() {
         Some(id) if catalog.get(id).is_some() => catalog.get(id).map(|app| app.class.clone()),
         Some(id) => {
@@ -259,28 +240,43 @@ async fn create_item(
         pinned: item.pinned.checked().unwrap_or(false),
         order: item.pinned_order,
     };
-    let id = store::create(tx, access.profile, &write)
+    let id = state
+        .db
+        .create(tx, access.profile, &write)
         .await
         .map_err(internal)?;
     store::sync_tags(tx, id, &parents).await.map_err(internal)
 }
 
 pub(crate) fn validate_import_bytes(bytes: &[u8]) -> bool {
-    const MAX_IMPORT_BYTES: usize = 2 * 1024 * 1024;
-    if bytes.is_empty() || bytes.len() > MAX_IMPORT_BYTES {
-        return false;
+    validate_import_payload(bytes).is_ok()
+}
+
+fn validate_import_payload(bytes: &[u8]) -> WebResult<Vec<Transfer>> {
+    if bytes.len() > 1024 * 1024 {
+        return Err(StatusCode::PAYLOAD_TOO_LARGE);
     }
-    let parsed: Incoming = match serde_json::from_slice(bytes) {
-        Ok(value) => value,
-        Err(_) => return false,
-    };
-    let items = match parsed {
+    let items = match serde_json::from_slice::<Incoming>(bytes).map_err(|_| StatusCode::BAD_REQUEST)? {
         Incoming::One(item) => vec![item],
         Incoming::Many(items) => items,
     };
-    !items.is_empty()
-        && items.len() <= 2_000
-        && items.iter().all(|item| {
-            !item.title.trim().is_empty() && http_url(&item.url).is_some() && item.pinned.checked().is_some()
+    if items.len() > 500
+        || items.iter().any(|i| {
+            i.title.trim().is_empty()
+                || i.title.chars().count() > 255
+                || i.url.len() > 2048
+                || http_url(&i.url).is_none()
+                || i.pinned.checked().is_none()
+                || i.tags.len() > 100
+                || i.colour.as_ref().is_some_and(|v| v.len() > 255)
+                || i.appid.as_ref().is_some_and(|v| v.len() > 255)
+                || i.tags.iter().any(|t| match t {
+                    Tag::Number(n) => *n != 0,
+                    Tag::Title(v) => v.chars().count() > 255,
+                })
         })
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok(items)
 }

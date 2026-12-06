@@ -42,6 +42,10 @@ impl Reply {
 
 impl Site {
     async fn new() -> Self {
+        Self::with_profile(true, 1).await
+    }
+
+    async fn with_profile(allow_internal: bool, profile: i64) -> Self {
         let root = tempfile::tempdir().unwrap();
         let db_path = root.path().join("heimdall.sqlite");
         let config = Config::from_sources(
@@ -49,7 +53,10 @@ impl Site {
             root.path().join(".env"),
             [
                 ("DB_DATABASE", db_path.to_str().unwrap()),
-                ("ALLOW_INTERNAL_REQUESTS", "true"),
+                (
+                    "ALLOW_INTERNAL_REQUESTS",
+                    if allow_internal { "true" } else { "false" },
+                ),
             ],
         )
         .unwrap();
@@ -58,7 +65,53 @@ impl Site {
             .await
             .unwrap();
         let app = web::router(config.clone(), db.clone()).unwrap();
-        let home = route(&app, Request::builder().uri("/").body(Body::empty()).unwrap()).await;
+        let mut home = route(&app, Request::builder().uri("/").body(Body::empty()).unwrap()).await;
+        if profile != 1 {
+            sqlx::query(
+                "INSERT INTO users (id, username, email) VALUES (?, 'editor', 'editor@example.test')",
+            )
+            .bind(profile)
+            .execute(&pool)
+            .await
+            .unwrap();
+            let cookie = home.1[header::SET_COOKIE]
+                .to_str()
+                .unwrap()
+                .split(';')
+                .next()
+                .unwrap();
+            let selected = route(
+                &app,
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/userselect/{profile}"))
+                    .header(header::COOKIE, cookie)
+                    .header("x-csrf-token", &home.1["x-csrf-token"])
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(selected.0, StatusCode::SEE_OTHER);
+            let session = selected.1[header::SET_COOKIE]
+                .to_str()
+                .unwrap()
+                .split(';')
+                .next()
+                .unwrap();
+            let mut selected_home = route(
+                &app,
+                Request::builder()
+                    .uri("/")
+                    .header(header::COOKIE, session)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            selected_home
+                .1
+                .insert(header::SET_COOKIE, session.parse().unwrap());
+            home = selected_home;
+        }
         assert_eq!(home.0, StatusCode::OK, "{}", home.2);
         let cookie = home.1[header::SET_COOKIE]
             .to_str()
@@ -612,4 +665,84 @@ async fn aggregate_body_budget_rejects_multiple_individually_small_replies() {
         "inactive",
     )
     .await;
+}
+
+#[tokio::test]
+async fn connector_lan_scope_applies_to_ad_hoc_tests_and_saved_polls() {
+    let fixture: Identity = serde_json::from_str(include_str!("fixtures/m2/seerr.json")).unwrap();
+    let config = merge(&fixture.settings, &json!({"enabled":true}));
+    for (profile, opt_in, allowed) in [(1, false, true), (2, false, false), (2, true, true)] {
+        let site = Site::with_profile(opt_in, profile).await;
+        let mock = Mock::start(if allowed { &fixture.test } else { &[] }).await;
+        let dest = &mock.url;
+        let result = site
+            .post(
+                "/test_config",
+                json!({"appid":fixture.appid, "url":dest, "apikey":"fixture-key"}),
+            )
+            .await;
+        assert_eq!(
+            result.0,
+            if allowed {
+                StatusCode::OK
+            } else {
+                StatusCode::FORBIDDEN
+            }
+        );
+        mock.assert_consumed();
+
+        let mock = Mock::start(if allowed { &fixture.poll } else { &[] }).await;
+        let id = site
+            .db
+            .insert_tile(
+                "Seerr",
+                &mock.url,
+                profile,
+                Some(&fixture.appid),
+                Some(&config.to_string()),
+            )
+            .await
+            .unwrap();
+        let stats = site.get(&format!("/get_stats/{id}")).await.json();
+        assert_eq!(stats["pairs"].is_array(), allowed, "{stats}");
+        mock.assert_consumed();
+    }
+}
+
+#[tokio::test]
+async fn test_config_cannot_reuse_only_a_saved_username_cross_origin() {
+    let site = Site::new().await;
+    let fixture: Identity = serde_json::from_str(include_str!("fixtures/m2/adguardhome.json")).unwrap();
+    let id = site
+        .tile(
+            &fixture.appid,
+            "http://127.0.0.1:1",
+            &json!({"username":"fixture-user"}),
+        )
+        .await;
+    let mock = Mock::start(&[]).await;
+    let response = site
+        .post(
+            "/test_config",
+            json!({
+                "appid":fixture.appid, "url":mock.url, "item_id":id, "password":"new-password"
+            }),
+        )
+        .await;
+    assert_eq!(response.0, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn single_returns_only_pinned_catalog_metadata() {
+    let site = Site::new().await;
+    let fixture: Identity = serde_json::from_str(include_str!("fixtures/m2/seerr.json")).unwrap();
+    let response = site.get(&format!("/single/{}", fixture.appid)).await;
+    assert_eq!(response.0, StatusCode::OK);
+    let response = response.json();
+    assert_eq!(response["name"], fixture.name);
+    assert!(response.get("appvalue").is_none());
+    assert_eq!(
+        site.get("/single/not-in-the-catalog").await.0,
+        StatusCode::NOT_FOUND
+    );
 }

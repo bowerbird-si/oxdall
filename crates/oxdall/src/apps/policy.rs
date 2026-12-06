@@ -60,7 +60,7 @@ pub(crate) fn destination(value: &str, default_port: Option<u16>) -> Option<Url>
 pub(crate) struct Poll {
     pub base: Url,
     pub jar: Option<Jar>,
-    pub loopback: bool,
+    pub allow_internal: bool,
     pub ignore_tls: bool,
     pub remaining: usize,
 }
@@ -97,7 +97,7 @@ impl Poll {
             return Err(ConnectorError::Destination);
         }
         for hop in 0..=3 {
-            let client = client(&url, self.loopback, self.ignore_tls && trusted).await?;
+            let client = client(&url, self.allow_internal, self.ignore_tls && trusted).await?;
             let mut request = client
                 .request(method.clone(), url.clone())
                 .headers(headers.clone());
@@ -167,7 +167,7 @@ impl Poll {
     }
 }
 
-async fn client(url: &Url, loopback: bool, ignore_tls: bool) -> Result<Client, ConnectorError> {
+async fn client(url: &Url, allow_internal: bool, ignore_tls: bool) -> Result<Client, ConnectorError> {
     if !allowed_url(url) {
         return Err(ConnectorError::Destination);
     }
@@ -186,24 +186,27 @@ async fn client(url: &Url, loopback: bool, ignore_tls: bool) -> Result<Client, C
                 .collect();
             if addresses.is_empty()
                 || addresses.len() > 32
-                || addresses.iter().any(|addr| !permitted(addr.ip(), loopback))
+                || addresses.iter().any(|addr| !permitted(addr.ip(), allow_internal))
             {
                 return Err(ConnectorError::Destination);
             }
             builder.resolve_to_addrs(host, &addresses)
         }
-        Host::Ipv4(ip) if permitted(ip.into(), loopback) => builder,
-        Host::Ipv6(ip) if permitted(ip.into(), loopback) => builder,
+        Host::Ipv4(ip) if permitted(ip.into(), allow_internal) => builder,
+        Host::Ipv6(ip) if permitted(ip.into(), allow_internal) => builder,
         _ => return Err(ConnectorError::Destination),
     };
     builder.build().map_err(|_| ConnectorError::Request)
 }
 
-fn permitted(ip: IpAddr, loopback: bool) -> bool {
+pub(crate) fn permitted(ip: IpAddr, allow_internal: bool) -> bool {
     match ip {
         IpAddr::V4(ip) => {
             if ip.is_loopback() {
-                return loopback;
+                return allow_internal;
+            }
+            if ip.is_private() {
+                return allow_internal;
             }
             let [a, b, _, _] = ip.octets();
             !matches!(
@@ -214,14 +217,14 @@ fn permitted(ip: IpAddr, loopback: bool) -> bool {
         }
         IpAddr::V6(ip) => {
             if let Some(mapped) = ip.to_ipv4_mapped() {
-                return permitted(mapped.into(), loopback);
+                return permitted(mapped.into(), allow_internal);
             }
             if ip.is_loopback() {
-                return loopback;
+                return allow_internal;
             }
             let [first, second, ..] = ip.segments();
             if first & 0xfe00 == 0xfc00 {
-                return !(first == 0xfd00 && second == 0x0ec2);
+                return allow_internal && !(first == 0xfd00 && second == 0x0ec2);
             }
             first & 0xe000 == 0x2000
                 && !matches!(
@@ -252,7 +255,8 @@ mod tests {
             assert!(!permitted(ip.parse().unwrap(), true), "{ip}");
         }
         for ip in ["10.0.0.2", "172.16.0.2", "192.168.10.5", "fd01::1"] {
-            assert!(permitted(ip.parse().unwrap(), false), "{ip}");
+            assert!(!permitted(ip.parse().unwrap(), false), "{ip}");
+            assert!(permitted(ip.parse().unwrap(), true), "{ip}");
         }
         assert!(!permitted("127.0.0.1".parse().unwrap(), false));
         assert!(permitted("127.0.0.1".parse().unwrap(), true));
@@ -316,7 +320,7 @@ mod tests {
         let mut poll = Poll {
             base: base.clone(),
             jar: Some(jar),
-            loopback: true,
+            allow_internal: true,
             ignore_tls: false,
             remaining: MAX_BODY,
         };
@@ -347,10 +351,9 @@ mod tests {
             let shared = shared.clone();
             async move {
                 shared.fetch_add(1, Ordering::SeqCst);
-                let target = if req.uri().path() == "/metadata" {
-                    "http://169.254.169.254"
-                } else {
-                    "/"
+                let target = match req.uri().path() {
+                    "/metadata" => "http://169.254.169.254",
+                    _ => "/",
                 };
                 (StatusCode::FOUND, [(header::LOCATION, target)])
             }
@@ -359,7 +362,7 @@ mod tests {
         let mut poll = Poll {
             base: base.clone(),
             jar: None,
-            loopback: true,
+            allow_internal: true,
             ignore_tls: false,
             remaining: MAX_BODY,
         };

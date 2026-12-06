@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ locale }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,8 +14,8 @@
   <div class="content">
     <header class="appheader">
       <a class="brand" href="{{ home }}">Oxdall</a>
-      <nav aria-label="Dashboard">
-        <a href="{{ home }}"><i class="fas fa-th" aria-hidden="true"></i> Dashboard</a>
+      <nav aria-label="{{ __('app.dashboard') }}">
+        <a href="{{ home }}"><i class="fas fa-th" aria-hidden="true"></i> {{ __('app.dashboard') }}</a>
         @if(writable)
           <a href="{{ base }}/items"><i class="fas fa-list" aria-hidden="true"></i> Items</a>
           <a href="{{ base }}/tags"><i class="fas fa-tag" aria-hidden="true"></i> Tags</a>

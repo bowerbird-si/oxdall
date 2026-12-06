@@ -25,11 +25,14 @@ impl OxdallDb {
             "{} WHERE (user_id = 0 OR user_id = ?) AND deleted_at {compare} ORDER BY `order`, id",
             Item::SELECT
         );
-        Ok(sqlx::query(sqlx::AssertSqlSafe(sql))
+        sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(owner)
             .try_map(Item::decode)
             .fetch_all(&self.pool)
-            .await?)
+            .await?
+            .into_iter()
+            .map(|item| self.decode_item(item))
+            .collect()
     }
 
     pub(crate) async fn effective_key(&self, key: &str, user: i64) -> Result<Option<String>> {
@@ -88,27 +91,44 @@ impl OxdallDb {
     }
 }
 
-pub(crate) async fn create(tx: &mut Transaction<'_, Any>, owner: i64, item: &ItemWrite<'_>) -> Result<i64> {
-    sqlx::query("INSERT INTO items (title, url, type, user_id, colour, icon, appid, appdescription, description, class, pinned, `order`, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+impl OxdallDb {
+    pub(crate) async fn create(
+        &self,
+        tx: &mut Transaction<'_, Any>,
+        owner: i64,
+        item: &ItemWrite<'_>,
+    ) -> Result<i64> {
+        let config = item
+            .config
+            .map(|value| self.credentials.write(value))
+            .transpose()?;
+        sqlx::query("INSERT INTO items (title, url, type, user_id, colour, icon, appid, appdescription, description, class, pinned, `order`, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
         .bind(item.title).bind(item.url).bind(item.kind).bind(owner).bind(item.colour).bind(item.icon)
-        .bind(item.appid).bind(item.appdescription).bind(item.config).bind(item.class)
+        .bind(item.appid).bind(item.appdescription).bind(config).bind(item.class)
         .bind(i64::from(item.pinned)).bind(item.order).execute(&mut **tx).await?.last_insert_id()
         .ok_or(OxdallError::IncompatibleDatabase("insert did not return an ID"))
-}
+    }
 
-pub(crate) async fn update(tx: &mut Transaction<'_, Any>, id: i64, item: &ItemWrite<'_>) -> Result<()> {
-    // Separate statement: unrelated edits do not read/normalize/rebind the opaque legacy bytes.
-    sqlx::query("UPDATE items SET title = ?, url = ?, colour = ?, icon = ?, appid = ?, appdescription = ?, class = ?, pinned = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND id <> 0 AND deleted_at IS NULL")
+    pub(crate) async fn update(
+        &self,
+        tx: &mut Transaction<'_, Any>,
+        id: i64,
+        item: &ItemWrite<'_>,
+    ) -> Result<()> {
+        // Separate statement: unrelated edits do not read/normalize/rebind the opaque legacy bytes.
+        sqlx::query("UPDATE items SET title = ?, url = ?, colour = ?, icon = ?, appid = ?, appdescription = ?, class = ?, pinned = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND id <> 0 AND deleted_at IS NULL")
         .bind(item.title).bind(item.url).bind(item.colour).bind(item.icon).bind(item.appid).bind(item.appdescription)
         .bind(item.class).bind(i64::from(item.pinned)).bind(id).execute(&mut **tx).await?;
-    if let Some(config) = item.config {
-        sqlx::query("UPDATE items SET description = ? WHERE id = ? AND id <> 0 AND deleted_at IS NULL")
-            .bind(config)
-            .bind(id)
-            .execute(&mut **tx)
-            .await?;
+        if let Some(config) = item.config {
+            let config = self.credentials.write(config)?;
+            sqlx::query("UPDATE items SET description = ? WHERE id = ? AND id <> 0 AND deleted_at IS NULL")
+                .bind(config)
+                .bind(id)
+                .execute(&mut **tx)
+                .await?;
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 pub(crate) async fn sync_tags(tx: &mut Transaction<'_, Any>, id: i64, tags: &[i64]) -> Result<()> {

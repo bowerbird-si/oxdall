@@ -54,6 +54,9 @@ pub enum OxdallError {
         /// Non-secret diagnostic.
         reason: &'static str,
     },
+    /// An encrypted item description could not be authenticated or decoded.
+    #[error("could not process encrypted item description")]
+    CredentialEnvelope,
     /// Secure random generation failed.
     #[error("could not initialize secure randomness")]
     Randomness,

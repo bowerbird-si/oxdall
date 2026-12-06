@@ -81,11 +81,29 @@ The image health check treats a Basic auth challenge as a response from the
 protected listener.
 
 Unknown or ambiguous rules, including `auth_request`, IP allowlists or
-denylists, and custom includes, stop startup with
+denylists, restricted listener addresses, non-stock `try_files` fallbacks and
+custom includes, stop startup with
 `OxdallError::UnmanagedNginxAccessControl`. Move the intended access control
 to a reverse proxy before explicitly setting
 `OXDALL_ALLOW_UNMANAGED_NGINX=true`. With that override, Oxdall does not
 enforce the unrecognized policy. Keep its ports private to the proxy.
+
+## Database TLS and credential storage
+
+For MySQL or MariaDB, `DB_SSL_MODE` defaults to `preferred` for compatibility.
+It allows plaintext when the server does not offer TLS. Set `required` to
+enforce encryption, `verify_ca` to also verify the certificate chain, or
+`verify_identity` to verify the chain and hostname. Use `disabled` only when
+you intend to connect without TLS. For a private CA, set `DB_SSL_CA` to a
+PEM file readable by the worker.
+
+Oxdall stores connector descriptions as plaintext by default. Keep the volume's
+credential-bearing files, including `www/.env` and SQLite `www/app.sqlite`, at
+mode `0600`. Set `OXDALL_ENCRYPT_CREDENTIALS=true` with a stable `APP_KEY` to
+encrypt new description writes with AES-256-GCM. This does not migrate existing
+rows. Keep the key backed up separately from the database.
+`HeimdallExport.json` still contains plaintext credentials. Keep exports
+private and set them to mode `0600`.
 
 ## Run the binary without Compose
 

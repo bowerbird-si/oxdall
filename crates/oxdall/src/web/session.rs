@@ -1,10 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::http::{HeaderMap, HeaderValue, header};
-use base64::{
-    Engine as _,
-    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
-};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, Mac as _};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -32,17 +29,8 @@ pub(super) struct Sessions {
 
 impl Sessions {
     pub fn new(config: &Config) -> Result<Self> {
-        let key = match config.app_key.as_deref().filter(|v| !v.is_empty()) {
-            Some(value) => {
-                let key = match value.strip_prefix("base64:") {
-                    Some(encoded) => STANDARD.decode(encoded).ok().filter(|v| v.len() >= 32),
-                    None => (value.len() >= 32).then(|| value.as_bytes().to_vec()),
-                }
-                .ok_or_else(|| OxdallError::InvalidConfig {
-                    key: "APP_KEY".into(),
-                })?;
-                Sha256::digest(key).into()
-            }
+        let key = match crate::data::app_key(config)? {
+            Some(key) => Sha256::digest(key).into(),
             None => {
                 let mut key = [0; 32];
                 getrandom::fill(&mut key).map_err(|_| OxdallError::Randomness)?;
@@ -135,13 +123,13 @@ impl Sessions {
             })
     }
 
-    pub fn set_session(&self, headers: &mut HeaderMap, claims: &Claims) {
+    pub fn set_session(&self, headers: &mut HeaderMap, claims: &Claims, secure: bool) {
         let mut claims = claims.clone();
         claims.expires = now() + SHORT;
-        self.write(headers, SESSION, Some(&claims), None);
+        self.write(headers, SESSION, Some(&claims), None, secure);
     }
 
-    pub fn set_remember(&self, headers: &mut HeaderMap, claims: Option<&Claims>) {
+    pub fn set_remember(&self, headers: &mut HeaderMap, claims: Option<&Claims>, secure: bool) {
         let claims = claims.cloned().map(|mut c| {
             c.expires = now() + LONG;
             c
@@ -151,10 +139,18 @@ impl Sessions {
             REMEMBER,
             claims.as_ref(),
             Some(if claims.is_some() { LONG } else { 0 }),
+            secure,
         );
     }
 
-    fn write(&self, headers: &mut HeaderMap, name: &str, claims: Option<&Claims>, max_age: Option<u64>) {
+    fn write(
+        &self,
+        headers: &mut HeaderMap,
+        name: &str,
+        claims: Option<&Claims>,
+        max_age: Option<u64>,
+        secure: bool,
+    ) {
         let value = if let Some(claims) = claims {
             let Ok(bytes) = serde_json::to_vec(claims) else {
                 return;
@@ -166,7 +162,7 @@ impl Sessions {
             String::new()
         };
         let mut raw = format!("{name}={value}; Path={}; HttpOnly; SameSite=Lax", self.path);
-        if self.secure {
+        if self.secure || secure {
             raw.push_str("; Secure");
         }
         if let Some(age) = max_age {

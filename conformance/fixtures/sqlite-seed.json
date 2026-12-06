@@ -1,0 +1,351 @@
+{
+    "id": "sqlite-seed",
+    "provenance": {
+        "upstream": "linuxserver/Heimdall v2.8.5",
+        "commit": "1d1f324bf552420e8aa05ea57762b10ffadd241b",
+        "php": "8.4",
+        "generator": "conformance/generate.sh"
+    },
+    "output": {
+        "migrations": [
+            {
+                "id": 1,
+                "migration": "2018_01_27_155922_create_items_table",
+                "batch": 1
+            },
+            {
+                "id": 2,
+                "migration": "2018_02_04_185524_create_settings_table",
+                "batch": 1
+            },
+            {
+                "id": 3,
+                "migration": "2018_02_04_185802_create_setting_groups_table",
+                "batch": 1
+            },
+            {
+                "id": 4,
+                "migration": "2018_02_16_175830_add_columns_to_items_for_groups",
+                "batch": 1
+            },
+            {
+                "id": 5,
+                "migration": "2018_02_16_193703_item_tag",
+                "batch": 1
+            },
+            {
+                "id": 6,
+                "migration": "2018_10_12_122907_create_users_table",
+                "batch": 1
+            },
+            {
+                "id": 7,
+                "migration": "2018_10_12_123036_create_password_resets_table",
+                "batch": 1
+            },
+            {
+                "id": 8,
+                "migration": "2018_10_12_131222_add_user_id_to_items_table",
+                "batch": 1
+            },
+            {
+                "id": 9,
+                "migration": "2018_10_12_140451_create_setting_user_pivot_table",
+                "batch": 1
+            },
+            {
+                "id": 10,
+                "migration": "2018_10_18_110905_create_applications_table",
+                "batch": 1
+            },
+            {
+                "id": 11,
+                "migration": "2018_10_23_132008_add_class_to_items_table",
+                "batch": 1
+            },
+            {
+                "id": 12,
+                "migration": "2018_10_31_191604_create_jobs_table",
+                "batch": 1
+            },
+            {
+                "id": 13,
+                "migration": "2018_11_06_112434_create_failed_jobs_table",
+                "batch": 1
+            },
+            {
+                "id": 14,
+                "migration": "2022_03_15_140911_add_appid_to_items",
+                "batch": 1
+            },
+            {
+                "id": 15,
+                "migration": "2022_03_16_093044_add_class_to_application",
+                "batch": 1
+            },
+            {
+                "id": 16,
+                "migration": "2022_03_16_181343_add_app_description_to_items",
+                "batch": 1
+            },
+            {
+                "id": 17,
+                "migration": "2023_01_27_121000_add_role_to_item",
+                "batch": 1
+            },
+            {
+                "id": 18,
+                "migration": "2024_02_16_000000_rename_password_resets_table",
+                "batch": 1
+            },
+            {
+                "id": 19,
+                "migration": "2025_07_17_134226_create_cache_table",
+                "batch": 1
+            },
+            {
+                "id": 20,
+                "migration": "2026_07_09_120000_reassign_orphaned_items",
+                "batch": 1
+            }
+        ],
+        "setting_groups": [
+            {
+                "id": 1,
+                "title": "app.settings.system",
+                "order": 0
+            },
+            {
+                "id": 2,
+                "title": "app.settings.appearance",
+                "order": 1
+            },
+            {
+                "id": 3,
+                "title": "app.settings.miscellaneous",
+                "order": 2
+            },
+            {
+                "id": 4,
+                "title": "app.settings.advanced",
+                "order": 3
+            }
+        ],
+        "settings": [
+            {
+                "id": 1,
+                "group_id": 1,
+                "key": "version",
+                "type": "text",
+                "options": null,
+                "label": "app.settings.version",
+                "value": "2.8.5",
+                "order": "0",
+                "system": 1
+            },
+            {
+                "id": 2,
+                "group_id": 2,
+                "key": "background_image",
+                "type": "image",
+                "options": null,
+                "label": "app.settings.background_image",
+                "value": null,
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 3,
+                "group_id": 3,
+                "key": "homepage_search",
+                "type": "boolean",
+                "options": null,
+                "label": "app.settings.homepage_search",
+                "value": null,
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 4,
+                "group_id": 3,
+                "key": "search_provider",
+                "type": "select",
+                "options": "{\"none\":\"app.options.none\",\"google\":\"app.options.google\",\"ddg\":\"app.options.ddg\",\"qwant\":\"app.options.qwant\",\"bing\":\"app.options.bing\",\"startpage\":\"app.options.startpage\"}",
+                "label": "app.settings.search_provider",
+                "value": null,
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 5,
+                "group_id": 1,
+                "key": "language",
+                "type": "select",
+                "options": null,
+                "label": "app.settings.language",
+                "value": "en",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 7,
+                "group_id": 3,
+                "key": "window_target",
+                "type": "select",
+                "options": "{\"current\":\"app.settings.window_target.current\",\"heimdall\":\"app.settings.window_target.one\",\"_blank\":\"app.settings.window_target.new\"}",
+                "label": "app.settings.window_target",
+                "value": "heimdall",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 8,
+                "group_id": 1,
+                "key": "support",
+                "type": "text",
+                "options": null,
+                "label": "app.settings.support",
+                "value": "<a rel=\"noopener\" target=\"_blank\" href=\"https://discord.gg/CCjHKn4\">Discord</a> | <a rel=\"noopener\" target=\"_blank\" href=\"https://github.com/linuxserver/Heimdall\">Github</a> | <a rel=\"noopener\" target=\"_blank\" href=\"https://blog.heimdall.site/\">Blog</a>",
+                "order": "0",
+                "system": 1
+            },
+            {
+                "id": 9,
+                "group_id": 1,
+                "key": "donate",
+                "type": "text",
+                "options": null,
+                "label": "app.settings.donate",
+                "value": "<a rel=\"noopener\" target=\"_blank\" href=\"https://www.paypal.me/heimdall\">Paypal</a>",
+                "order": "0",
+                "system": 1
+            },
+            {
+                "id": 10,
+                "group_id": 4,
+                "key": "custom_css",
+                "type": "textarea",
+                "options": null,
+                "label": "app.settings.custom_css",
+                "value": "",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 11,
+                "group_id": 4,
+                "key": "custom_js",
+                "type": "textarea",
+                "options": null,
+                "label": "app.settings.custom_js",
+                "value": "",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 12,
+                "group_id": 2,
+                "key": "trianglify",
+                "type": "boolean",
+                "options": null,
+                "label": "app.settings.trianglify",
+                "value": null,
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 13,
+                "group_id": 2,
+                "key": "trianglify_seed",
+                "type": "text",
+                "options": null,
+                "label": "app.settings.trianglify_seed",
+                "value": "heimdall",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 14,
+                "group_id": 2,
+                "key": "treat_tags_as",
+                "type": "select",
+                "options": "{\"folders\":\"app.settings.folders\",\"tags\":\"app.settings.tags\",\"categories\":\"app.settings.categories\"}",
+                "label": "app.settings.treat_tags_as",
+                "value": "folders",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 15,
+                "group_id": 4,
+                "key": "default_tag",
+                "type": "select",
+                "options": null,
+                "label": "app.settings.default_tag",
+                "value": "",
+                "order": "0",
+                "system": 0
+            },
+            {
+                "id": 16,
+                "group_id": 4,
+                "key": "skip_tls_verification",
+                "type": "boolean",
+                "options": null,
+                "label": "app.settings.skip_tls_verification",
+                "value": "0",
+                "order": "0",
+                "system": 0
+            }
+        ],
+        "users": [
+            {
+                "id": 1,
+                "username": "admin",
+                "email": "admin@test.com",
+                "password": null,
+                "public_front": 0
+            }
+        ],
+        "items": [
+            {
+                "id": 0,
+                "title": "app.dashboard",
+                "url": "",
+                "type": 1,
+                "user_id": 0,
+                "pinned": 0,
+                "order": 0
+            }
+        ],
+        "language_keys": [
+            "az",
+            "br",
+            "cs",
+            "da",
+            "de",
+            "el",
+            "en",
+            "es",
+            "fi",
+            "fr",
+            "hu",
+            "it",
+            "jp",
+            "ko",
+            "lmo",
+            "nl",
+            "no",
+            "pl",
+            "pt",
+            "rs",
+            "ru",
+            "sl",
+            "sv",
+            "tr",
+            "uk",
+            "zh",
+            "zh_TW"
+        ]
+    }
+}

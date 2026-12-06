@@ -713,10 +713,12 @@ async fn write_item(state: &Web, access: &Access, id: Option<i64>, request: Requ
     };
     let mut tx = state.db.pool.begin().await.map_err(ERR)?;
     let id = if let Some(id) = id {
-        store::update(&mut tx, id, &write).await.map_err(internal)?;
+        state.db.update(&mut tx, id, &write).await.map_err(internal)?;
         id
     } else {
-        store::create(&mut tx, access.profile, &write)
+        state
+            .db
+            .create(&mut tx, access.profile, &write)
             .await
             .map_err(internal)?
     };
@@ -873,11 +875,6 @@ async fn pin(state: &Web, access: &Access, id: i64, ajax: bool, tag: i64) -> Web
     {
         return Err(StatusCode::NOT_FOUND);
     }
-    sqlx::query("UPDATE items SET pinned = CASE WHEN pinned = 0 THEN 1 ELSE 0 END WHERE id = ? AND deleted_at IS NULL")
-        .bind(id).execute(&state.db.pool).await.map_err(ERR)?;
-    if !ajax {
-        return Ok(Redirect::to(&state.path("/")).into_response());
-    }
     let current = if tag == 0 {
         None
     } else {
@@ -892,6 +889,11 @@ async fn pin(state: &Web, access: &Access, id: i64, ajax: bool, tag: i64) -> Web
                 .url,
         )
     };
+    sqlx::query("UPDATE items SET pinned = CASE WHEN pinned = 0 THEN 1 ELSE 0 END WHERE id = ? AND deleted_at IS NULL")
+        .bind(id).execute(&state.db.pool).await.map_err(ERR)?;
+    if !ajax {
+        return Ok(Redirect::to(&state.path("/")).into_response());
+    }
     page(state, access, current.as_deref()).await
 }
 

@@ -34,7 +34,46 @@ pub enum Database {
         username: String,
         /// Connection password.
         password: String,
+        /// MySQL transport security mode.
+        ssl_mode: MysqlTlsMode,
+        /// Optional PEM certificate authority file.
+        ssl_ca: Option<PathBuf>,
     },
+}
+
+/// MySQL transport security, corresponding to Heimdall's MySQL connection options.
+///
+/// ```
+/// use oxdall::config::MysqlTlsMode;
+/// assert_eq!(MysqlTlsMode::default(), MysqlTlsMode::Preferred);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MysqlTlsMode {
+    /// Do not negotiate TLS.
+    Disabled,
+    /// Use TLS when available without requiring it.
+    #[default]
+    Preferred,
+    /// Require TLS without verifying certificates.
+    Required,
+    /// Require TLS and verify the certificate chain.
+    VerifyCa,
+    /// Require TLS and verify both the certificate chain and hostname.
+    VerifyIdentity,
+}
+
+#[cfg(feature = "mysql")]
+impl MysqlTlsMode {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Preferred => "preferred",
+            Self::Required => "required",
+            Self::VerifyCa => "verify_ca",
+            Self::VerifyIdentity => "verify_identity",
+        }
+    }
 }
 
 impl Database {
@@ -67,12 +106,16 @@ pub struct Config {
     pub app_source: Url,
     /// Whether missing catalog icons may be retrieved from the configured app source.
     pub fetch_catalog_icons: bool,
-    /// Whether trusted connector operators can also use loopback destinations.
+    /// Whether all profiles may use private and loopback connector destinations.
     pub allow_internal_requests: bool,
     /// Exact hostnames or authorities allowed to forward identity.
     pub trusted_hosts: Vec<String>,
     /// Direct peer IPs or CIDRs allowed to forward identity.
     pub trusted_proxies: Vec<String>,
+    /// Whether item visibility is restricted to roles supplied by a trusted proxy.
+    pub auth_roles_enable: bool,
+    /// Whether new item descriptions are encrypted using APP_KEY.
+    pub encrypt_credentials: bool,
     /// Trusted proxy header carrying role names.
     pub trusted_role_header: String,
     /// Delimiter separating trusted proxy role names.
@@ -236,6 +279,21 @@ impl Config {
                 database: get("DB_DATABASE").unwrap_or("heimdall").to_owned(),
                 username: get("DB_USERNAME").unwrap_or("root").to_owned(),
                 password: get("DB_PASSWORD").unwrap_or("").to_owned(),
+                ssl_mode: match get("DB_SSL_MODE")
+                    .unwrap_or("preferred")
+                    .to_ascii_lowercase()
+                    .as_str()
+                {
+                    "disabled" => MysqlTlsMode::Disabled,
+                    "preferred" => MysqlTlsMode::Preferred,
+                    "required" => MysqlTlsMode::Required,
+                    "verify_ca" => MysqlTlsMode::VerifyCa,
+                    "verify_identity" => MysqlTlsMode::VerifyIdentity,
+                    _ => return Err(invalid("DB_SSL_MODE")),
+                },
+                ssl_ca: get("DB_SSL_CA")
+                    .filter(|value| !value.is_empty())
+                    .map(PathBuf::from),
             },
             _ => return Err(invalid("DB_CONNECTION")),
         };
@@ -249,6 +307,8 @@ impl Config {
             allow_internal_requests: boolean("ALLOW_INTERNAL_REQUESTS")?,
             trusted_hosts: list("TRUSTED_HOSTS"),
             trusted_proxies: list("TRUSTED_PROXIES"),
+            auth_roles_enable: boolean("AUTH_ROLES_ENABLE")?,
+            encrypt_credentials: boolean("OXDALL_ENCRYPT_CREDENTIALS")?,
             trusted_role_header: get("AUTH_ROLES_HEADER").unwrap_or("remote-groups").to_owned(),
             trusted_role_delimiter: get("AUTH_ROLES_DELIMITER")
                 .filter(|v| !v.is_empty())
@@ -283,6 +343,7 @@ pub(crate) const KNOWN: &[&str] = &[
     "ALLOW_INTERNAL_REQUESTS",
     "TRUSTED_HOSTS",
     "TRUSTED_PROXIES",
+    "AUTH_ROLES_ENABLE",
     "AUTH_ROLES_HEADER",
     "AUTH_ROLES_DELIMITER",
     "DB_CONNECTION",
@@ -291,6 +352,9 @@ pub(crate) const KNOWN: &[&str] = &[
     "DB_PORT",
     "DB_USERNAME",
     "DB_PASSWORD",
+    "DB_SSL_MODE",
+    "DB_SSL_CA",
+    "OXDALL_ENCRYPT_CREDENTIALS",
     "OXDALL_ALLOW_UNMANAGED_NGINX",
     "OXDALL_ALLOW_CUSTOM_JS",
     "OXDALL_DISABLE_HTTPS",
@@ -347,5 +411,39 @@ mod tests {
             .host_str(),
             Some("local.example")
         );
+    }
+    #[test]
+    fn mysql_ssl_modes_and_ca_are_explicit() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = |entries: &[(&str, &str)]| {
+            Config::from_sources(
+                dir.path(),
+                dir.path().join(".env"),
+                std::iter::once(("DB_CONNECTION", "mysql")).chain(entries.iter().copied()),
+            )
+        };
+        assert!(matches!(
+            config(&[]).unwrap().database,
+            Database::Mysql {
+                ssl_mode: MysqlTlsMode::Preferred,
+                ssl_ca: None,
+                ..
+            }
+        ));
+        for (name, expected) in [
+            ("disabled", MysqlTlsMode::Disabled),
+            ("preferred", MysqlTlsMode::Preferred),
+            ("required", MysqlTlsMode::Required),
+            ("verify_ca", MysqlTlsMode::VerifyCa),
+            ("verify_identity", MysqlTlsMode::VerifyIdentity),
+        ] {
+            let config = config(&[("DB_SSL_MODE", name), ("DB_SSL_CA", "/certs/my CA.pem")]).unwrap();
+            assert!(
+                matches!(config.database, Database::Mysql { ssl_mode, ssl_ca: Some(path), .. }
+                if ssl_mode == expected && path == Path::new("/certs/my CA.pem"))
+            );
+        }
+        assert!(matches!(config(&[("DB_SSL_MODE", "invalid")]),
+            Err(OxdallError::InvalidConfig { key }) if key == "DB_SSL_MODE"));
     }
 }

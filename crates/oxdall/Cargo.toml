@@ -8,7 +8,10 @@ categories = ["web-programming"]
 include = [
     "src/**",
     "examples/**",
-    "tests/**",
+    "tests/*.rs",
+    "tests/common/**",
+    "tests/fixtures/**",
+    "tests/corpus/**",
     "resources/**",
     "lang/**",
     "apps/**",
@@ -39,6 +42,7 @@ getrandom = "0.3"
 hmac = "0.12"
 ipnet = "2"
 roxmltree = "0.21"
+ring = "0.17"
 sha2 = "0.10"
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 uuid = { version = "1", features = ["v4"] }

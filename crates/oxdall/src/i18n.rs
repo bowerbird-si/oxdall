@@ -116,7 +116,7 @@ impl Catalog {
         }
     }
 
-    fn resolve(&self, requested: &str) -> Option<&str> {
+    pub(crate) fn resolve(&self, requested: &str) -> Option<&str> {
         if requested.len() > 64 {
             return None;
         }

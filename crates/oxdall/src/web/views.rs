@@ -2,7 +2,11 @@ use axum::{
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
-use oxblade::{engine::Environment, loader::MemoryLoader};
+use oxblade::{
+    engine::{Environment, RequestContext},
+    loader::MemoryLoader,
+    value::Value,
+};
 use serde::Serialize;
 
 use crate::i18n::Catalog;
@@ -24,6 +28,7 @@ pub(super) fn environment(catalog: Catalog) -> Environment<MemoryLoader> {
 
 #[derive(Serialize)]
 struct Layout<'a> {
+    locale: &'a str,
     base: String,
     home: String,
     csrf: &'a str,
@@ -78,7 +83,18 @@ pub(super) async fn render(
             .map_err(internal)?
             .is_some_and(|s| !s.is_empty());
     }
+    let saved = state
+        .db
+        .effective_setting(5, access.profile)
+        .await
+        .map_err(internal)?;
+    let negotiated = state.catalog.for_request(&access.accept_language);
+    let locale = saved
+        .as_deref()
+        .and_then(|v| state.catalog.resolve(v))
+        .unwrap_or_else(|| negotiated.locale());
     let layout = Layout {
+        locale,
         base: state.path(""),
         home: state.path("/"),
         csrf: &access.csrf,
@@ -99,10 +115,23 @@ pub(super) async fn render(
             obj.extend(details.clone());
         }
     }
-    let markup = state.views.render_json(name, &data).map_err(|_| {
-        eprintln!("could not render view {name}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    let fields = data
+        .as_object()
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?
+        .iter()
+        .map(|(key, value)| (key.clone(), Value::Json(value)))
+        .collect();
+    let request = RequestContext {
+        locale: Some(locale.into()),
+        ..Default::default()
+    };
+    let markup = state
+        .views
+        .render_layers(name, [fields], &request, None)
+        .map_err(|_| {
+            eprintln!("could not render view {name}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     Ok(Html(markup).into_response())
 }
 
@@ -184,7 +213,7 @@ mod tests {
                 "is_tag":false,"contrast":"","pin":"/pin","pinned":true,"description":"<description>",
                 "deletable":true,"delete":"/delete","restore":"/restore","key":"key","value":"value","email":"a@example.test"});
             let mut context = defaults();
-            context.extend(json!({"base":base,"home":format!("{base}/"),"csrf":"signed","page_title":"Oxdall","writable":true,
+            context.extend(json!({"locale":"en","base":base,"home":format!("{base}/"),"csrf":"signed","page_title":"Oxdall","writable":true,
                 "admin":true,"authenticated":true,"launcher":true,"is_items":true,"search_enabled":true,
                 "background":"","profile":1,"custom_css":true,"custom_js":true,
                 "entries":[item],"groups":[{"title":"app.settings.system","entries":[item]}],"options":[item],"providers":[item],"profiles":[item],"tags":[item],"applications":[item],
