@@ -1,0 +1,87 @@
+//! Committed fuzz corpus replay tests.
+#![allow(clippy::expect_used)]
+
+use std::{fs, path::Path};
+
+use oxdall::parsers::{
+    generate_geometric_svg, inspect_nginx_dir, is_allowed_http_url, parse_connector_spec_toml,
+    parse_htpasswd, sanitize_svg, validate_connector_destination, validate_import_json,
+};
+
+fn corpus_files(target: &str) -> Vec<Vec<u8>> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fuzz/corpus")
+        .join(target);
+    let mut entries: Vec<_> = fs::read_dir(&dir)
+        .unwrap_or_else(|err| panic!("missing corpus directory {}: {err}", dir.display()))
+        .map(|e| e.expect("read corpus entry").path())
+        .filter(|p| p.is_file())
+        .collect();
+    entries.sort();
+    assert!(
+        !entries.is_empty(),
+        "corpus directory {} must contain committed seeds",
+        dir.display()
+    );
+    entries
+        .into_iter()
+        .map(|p| fs::read(&p).unwrap_or_else(|err| panic!("read {}: {err}", p.display())))
+        .collect()
+}
+
+#[test]
+fn replay_svg_sanitizer_corpus() {
+    for bytes in corpus_files("svg_sanitizer") {
+        if let Some(clean) = sanitize_svg(&bytes) {
+            let lower = clean.to_ascii_lowercase();
+            assert!(!lower.contains("<script"));
+            assert!(!lower.contains("<foreignobject"));
+            assert!(!lower.contains("javascript:"));
+            assert!(!lower.contains("onload="));
+            assert!(!lower.contains("onerror="));
+            let second = sanitize_svg(clean.as_bytes()).expect("idempotent svg");
+            assert_eq!(clean, second);
+        }
+    }
+}
+
+#[test]
+fn replay_nginx_access_gate_corpus() {
+    for bytes in corpus_files("nginx_access_gate") {
+        let text = String::from_utf8_lossy(&bytes);
+        let _ = parse_htpasswd(&text);
+        let dir = tempfile::tempdir().expect("tempdir");
+        let sites = dir.path().join("nginx").join("site-confs");
+        fs::create_dir_all(&sites).expect("mkdir");
+        fs::write(sites.join("default.conf"), text.as_bytes()).expect("write");
+        let _ = inspect_nginx_dir(dir.path(), false);
+    }
+}
+
+#[test]
+fn replay_safe_url_policy_corpus() {
+    for bytes in corpus_files("safe_url_policy") {
+        let text = String::from_utf8_lossy(&bytes);
+        let _ = is_allowed_http_url(&text);
+        let _ = validate_connector_destination(&text, None);
+        let _ = validate_connector_destination(&text, Some(32400));
+    }
+}
+
+#[test]
+fn replay_json_import_corpus() {
+    for bytes in corpus_files("json_import") {
+        let _ = validate_import_json(&bytes);
+    }
+}
+
+#[test]
+fn replay_declarative_spec_corpus() {
+    for bytes in corpus_files("declarative_spec") {
+        let text = String::from_utf8_lossy(&bytes);
+        let _ = parse_connector_spec_toml(&text);
+        let svg = generate_geometric_svg(&text, 1280, 720);
+        assert!(svg.starts_with("<svg"));
+        assert!(!svg.to_ascii_lowercase().contains("<script"));
+    }
+}

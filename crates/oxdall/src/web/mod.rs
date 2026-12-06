@@ -18,7 +18,7 @@ use tokio::sync::Semaphore;
 mod apps_routes;
 mod auth;
 mod dashboard;
-mod exchange;
+pub(crate) mod exchange;
 mod media_routes;
 mod search_routes;
 mod session;

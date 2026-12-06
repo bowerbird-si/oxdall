@@ -99,6 +99,7 @@ gh workflow run release.yml --ref main -f version=X.Y.Z
 Commit `Cargo.lock`. Set `[app] bin` to the crate with the executable of the same name.
 Every crate publishes to crates.io. The `binaries` and `image` flags default to true.
 The default targets are Linux x86-64 and arm64. Run `scripts/kit readme` after changing channels.
+Release binaries and the image are built with the binary crate's default features; put everything users need in `default`.
 
 In the binary manifest, list packaged files under `[package.metadata.kit]` as `runtime-assets`
 and `asset-licences`, relative to the crate. Include them in the crate's Cargo package.

@@ -10,6 +10,7 @@ pub mod data;
 pub mod i18n;
 mod media;
 pub mod nginx_gate;
+pub mod parsers;
 mod search;
 pub mod web;
 

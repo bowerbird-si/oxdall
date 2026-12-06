@@ -1,0 +1,55 @@
+[package]
+name = "oxdall-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+oxdall = { path = "../crates/oxdall" }
+tempfile = "3"
+
+# Keep the fuzz crate out of the main workspace.
+[workspace]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "svg_sanitizer"
+path = "fuzz_targets/svg_sanitizer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nginx_access_gate"
+path = "fuzz_targets/nginx_access_gate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "safe_url_policy"
+path = "fuzz_targets/safe_url_policy.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_import"
+path = "fuzz_targets/json_import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "declarative_spec"
+path = "fuzz_targets/declarative_spec.rs"
+test = false
+doc = false
+bench = false

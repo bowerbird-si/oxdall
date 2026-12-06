@@ -398,3 +398,7 @@ pub(crate) fn truth(value: Option<&Value>) -> bool {
         || value.and_then(Value::as_u64) == Some(1)
         || matches!(text(value), Some("1" | "true" | "on"))
 }
+
+pub(crate) fn parse_spec_toml(source: &str) -> bool {
+    toml::from_str::<AppSpec>(source).is_ok()
+}

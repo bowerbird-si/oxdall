@@ -2,7 +2,7 @@
 
 Rust port of linuxserver/Heimdall, the self-hosted application dashboard. Community package, not affiliated with Laravel.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/dfb0dd4656d1cb6c31fb2d98a16bc547b3ae3cdd/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/197398330e5ae8990cee2a5b0f13241f09c3696f/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 

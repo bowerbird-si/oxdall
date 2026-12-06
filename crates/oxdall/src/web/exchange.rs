@@ -264,3 +264,23 @@ async fn create_item(
         .map_err(internal)?;
     store::sync_tags(tx, id, &parents).await.map_err(internal)
 }
+
+pub(crate) fn validate_import_bytes(bytes: &[u8]) -> bool {
+    const MAX_IMPORT_BYTES: usize = 2 * 1024 * 1024;
+    if bytes.is_empty() || bytes.len() > MAX_IMPORT_BYTES {
+        return false;
+    }
+    let parsed: Incoming = match serde_json::from_slice(bytes) {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    let items = match parsed {
+        Incoming::One(item) => vec![item],
+        Incoming::Many(items) => items,
+    };
+    !items.is_empty()
+        && items.len() <= 2_000
+        && items.iter().all(|item| {
+            !item.title.trim().is_empty() && http_url(&item.url).is_some() && item.pinned.checked().is_some()
+        })
+}

@@ -22,7 +22,7 @@ enum Hash {
 pub struct HtpasswdStore(Arc<BTreeMap<String, Hash>>);
 
 impl HtpasswdStore {
-    pub(super) fn parse(text: &str, path: &Path) -> Result<Self> {
+    pub(crate) fn parse(text: &str, path: &Path) -> Result<Self> {
         let invalid = || unmanaged(path, "malformed or unsupported htpasswd entry");
         let mut entries = BTreeMap::new();
         for line in text.lines() {

@@ -4,7 +4,7 @@ Report vulnerabilities privately: on this repository's **Security** tab, choose 
 vulnerability**. Don't open a public issue.
 
 We acknowledge reports within 3 working days and share a plan within 10 working days. The full policy is
-the organisation's [SECURITY.md](https://github.com/bowerbird-si/package-kit/blob/dfb0dd4656d1cb6c31fb2d98a16bc547b3ae3cdd/SECURITY.md).
+the organisation's [SECURITY.md](https://github.com/bowerbird-si/package-kit/blob/197398330e5ae8990cee2a5b0f13241f09c3696f/SECURITY.md).
 
 ## Supported versions
 

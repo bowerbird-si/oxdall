@@ -1,6 +1,6 @@
 # Threat model: Oxdall
 
-**Status:** Initial baseline (M0); finalized with fuzz corpora and independent `gpt-6.2-astra` (`xhigh`) security audit before `v0.1.0` (M3).
+**Status:** Finalized for `v0.1.0` release candidate (M3); backed by 5 committed `libFuzzer` targets (`fuzz/fuzz_targets/`), committed corpora (`fuzz/corpus/`), and CI corpus replay (`crates/oxdall/tests/fuzz_corpus.rs`).
 **Scope:** Oxdall HTTP/HTTPS application server, SQLite/MySQL persistence, `/config` container bootstrap, upload & SVG serving boundary, declarative enhanced-app HTTP poller, and frontend JS/Blade surface.
 
 ## 1. Assets to protect
@@ -26,10 +26,12 @@
 | **Reverse-proxy identity headers** | Spoofing `REMOTE_USER` or role headers directly against Oxdall. | Honored strictly when the peer IP matches configured `TRUSTED_PROXIES` and `Host` matches `TRUSTED_HOSTS`. |
 | **Non-root container execution** | Privilege escalation if network parser runs as root. | Bind `:80`/`:443` then drop supplementary groups, GID, and UID to `PUID:PGID` before entering the request loop. |
 
-## 3. Planned fuzz targets (committed in M3)
+## 3. Committed fuzz targets & corpora (`fuzz/`)
 
-1. `fuzz_svg_sanitizer` — arbitrary bytes through clean-room SVG sanitizer (no panics, no forbidden tags/attributes/URIs survive).
-2. `fuzz_nginx_access_gate` — arbitrary nginx site configs (no panics, never silently allows unrecognized auth directives).
-3. `fuzz_safe_url_policy` — arbitrary URLs, IPv4/IPv6 literals, redirects, and hostnames.
-4. `fuzz_json_import` — arbitrary `HeimdallExport.json` payloads.
-5. `fuzz_declarative_extractor` — arbitrary JSON/XML/text responses through declarative TOML extractors.
+1. `fuzz/fuzz_targets/svg_sanitizer.rs` (`fuzz/corpus/svg_sanitizer/`) — arbitrary bytes through Oxdall's independent SVG sanitizer (asserts panic-free execution, idempotency, and elimination of `<script>`, `<foreignObject>`, `javascript:`, and `on*` handlers).
+2. `fuzz/fuzz_targets/nginx_access_gate.rs` (`fuzz/corpus/nginx_access_gate/`) — arbitrary nginx site configs and `.htpasswd` files (asserts panic-free parsing and fail-closed handling of unrecognized access directives).
+3. `fuzz/fuzz_targets/safe_url_policy.rs` (`fuzz/corpus/safe_url_policy/`) — arbitrary URLs, IPv4/IPv6 literals, credentials-in-URL, and connector destinations.
+4. `fuzz/fuzz_targets/json_import.rs` (`fuzz/corpus/json_import/`) — arbitrary `HeimdallExport.json` import payloads.
+5. `fuzz/fuzz_targets/declarative_spec.rs` (`fuzz/corpus/declarative_spec/`) — arbitrary TOML connector specs and adversarial geometric background seeds.
+
+Every committed corpus seed is replayed automatically in CI by `crates/oxdall/tests/fuzz_corpus.rs`.

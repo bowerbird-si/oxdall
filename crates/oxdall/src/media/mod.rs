@@ -10,8 +10,8 @@ use cap_std::{
 use uuid::Uuid;
 
 pub(crate) mod fetch;
-mod geometric_bg;
-mod svg_sanitizer;
+pub(crate) mod geometric_bg;
+pub(crate) mod svg_sanitizer;
 
 pub(crate) use geometric_bg::GeometricBgConfig;
 

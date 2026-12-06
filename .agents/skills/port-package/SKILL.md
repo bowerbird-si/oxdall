@@ -41,10 +41,10 @@ Use `--lang go` and `laravel-go-<thing>` for Go. The generator writes the worksp
 `parity.toml`, `conformance/`, the docs skeleton, the thin CI wrapper and the vendored skills. Commit the
 scaffold on its own before any feature.
 
-For a Rust application, use your own name and `--kind app-port`. For example:
+For a Rust application, name it `ox<name>` and use `--kind app-port`. For example:
 
 ```sh
-bowerbird-kit/bin/kit new sample-app --lang rust --kind app-port --upstream github.com/owner/app@v1.2.3
+bowerbird-kit/bin/kit new oxsample --lang rust --kind app-port --upstream github.com/owner/app@v1.2.3
 ```
 
 The kit resolves the tag to a commit and regenerates fixtures from that commit. Check the pin and

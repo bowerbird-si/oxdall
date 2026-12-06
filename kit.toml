@@ -2,8 +2,8 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.3.0"
-commit = "dfb0dd4656d1cb6c31fb2d98a16bc547b3ae3cdd"
+version = "0.3.1"
+commit = "197398330e5ae8990cee2a5b0f13241f09c3696f"
 
 [package]
 name = "oxdall"
