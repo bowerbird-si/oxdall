@@ -238,7 +238,7 @@ impl OxdallDb {
             ));
         }
         let value = sqlx::query_scalar::<_, Option<String>>(
-            "SELECT value FROM settings WHERE id = 1 AND `key` = 'version' AND system = 1",
+            "SELECT value FROM settings WHERE id = 1 AND `key` = 'version' AND `system` = 1",
         )
         .fetch_optional(&self.pool)
         .await?

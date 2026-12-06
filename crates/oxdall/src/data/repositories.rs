@@ -564,7 +564,7 @@ impl OxdallDb {
 
     /// Writes a base setting, leaving reserved system settings alone.
     pub async fn set_base_setting(&self, id: i64, value: Option<&str>) -> Result<()> {
-        sqlx::query("UPDATE settings SET value = ? WHERE id = ? AND system = 0")
+        sqlx::query("UPDATE settings SET value = ? WHERE id = ? AND `system` = 0")
             .bind(value)
             .bind(id)
             .execute(&self.pool)
