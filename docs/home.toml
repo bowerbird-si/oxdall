@@ -29,7 +29,7 @@ code = """
 docker run --rm -p 8080:80 -p 8443:443 \\
   -e PUID=1000 -e PGID=1000 -e TZ=UTC \\
   -v /path/to/heimdall-config-copy:/config \\
-  ghcr.io/bowerbird-si/oxdall:0.1.0
+  ghcr.io/bowerbird-si/oxdall:0.2.0
 """
 
 [[example]]

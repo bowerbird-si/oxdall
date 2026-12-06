@@ -6,11 +6,19 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
-- Verified 18 more enhanced-app identities with local request and tile fixtures, bringing the active shortlist to 35. Readarr remains launcher-only.
-- Declarative JSON-RPC, XML-RPC, GraphQL and SOAP bodies, Prometheus and template text decoders, and capped list fan-out.
-- TrueNAS WebSocket JSON-RPC and legacy REST, UniFi classic and UniFi OS sessions with optional TOTP, and an offline PHP-to-spec draft converter.
+- Expanded verified enhanced-app support from 17 to all 35 active shortlist identities (`Lidarr`, `Emby`, `Nzbget`, `Deluge`, `Nextcloud`, `NginxProxyManager`, `Traefik`, `PaperlessNgx`, `Glances`, `Netdata`, `Gitea`, `SpeedtestTracker`, `HomeAssistant`, `UptimeKuma`, `Proxmox`, `TrueNASCORE`, `TrueNASSCALE`, `UniFi`) with per-identity mock fixtures; retired `Readarr` remains launcher-only.
+- Declarative engine extensions for fixed JSON-RPC, XML-RPC, GraphQL, and SOAP request bodies, Prometheus text, XML-RPC, SOAP, and scalar template response decoders, bounded gzip decompression, and 16-item capped list fan-out with strict ASCII path-segment validation.
+- Narrow Rust adapters for `TrueNASCORE`/`TrueNASSCALE` (REST + DNS-pinned WebSocket JSON-RPC 2.0 with wire-level byte budget accounting) and `UniFi` (classic Controller + UniFi OS sessions, CSRF handling, pure-Rust RFC 6238 TOTP, and best-effort logout).
+- Offline non-executing PHP-to-spec draft generator (`scripts/convert-heimdall-app.py`) with bounded scanning/folding, directory-relative regular-file validation, and contributor guide (`docs/adding-apps.md`).
+- Documentation home page (`docs/home.toml`) and extended `connector_responses` fuzz target and seed corpora covering the new M4 decoders.
+
+### Changed
+
+- Updated README status from pre-release to alpha and corrected `docs/index.md` upstream repository capitalization (`linuxserver/Heimdall`).
 
 ## [0.1.0] - 2026-12-06
 
