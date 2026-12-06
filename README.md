@@ -1,7 +1,7 @@
 # oxdall
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxdall/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxdall/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: core](https://img.shields.io/badge/parity-core%20%C2%B7%202%20fixtures-green?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxdall/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxdall/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxdall?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxdall) [![docs.rs](https://img.shields.io/docsrs/oxdall?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxdall) [![PHP parity: core](https://img.shields.io/badge/parity-core%20%C2%B7%202%20fixtures-green?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [`github.com/linuxserver/Heimdall`](https://github.com/linuxserver/Heimdall): a self-hosted application dashboard. Community package, not affiliated with Laravel.
@@ -48,7 +48,7 @@ The commands below are for published releases. Until the first release, build fr
 <!-- kit:install -->
 - Install from crates.io with `cargo install --locked oxdall`.
 - Download an archive for your platform from [GitHub Releases](https://github.com/bowerbird-si/oxdall/releases).
-- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:<version>`.
+- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:0.1.0`.
 <!-- /kit:install -->
 
 Default binaries include SQLite and MySQL. See the [guide](docs/index.md) or the [container swap procedure](docs/container.md).
@@ -64,6 +64,14 @@ Default binaries include SQLite and MySQL. See the [guide](docs/index.md) or the
 <!-- kit:counts -->
 87 tests · 2 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
+
+<!-- kit:related -->
+## Related packages
+
+- [`oxblade`](https://github.com/bowerbird-si/oxblade) ([docs](https://oss.bowerbird.si/oxblade/)): the Blade template engine for Laravel for Rust web UIs.
+- [`oxblade-icons`](https://github.com/bowerbird-si/oxblade-icons) ([docs](https://oss.bowerbird.si/oxblade-icons/)): inline SVG icon rendering for dashboard tiles and controls.
+- [`laravel-rust-image`](https://github.com/bowerbird-si/laravel-rust-image) ([docs](https://oss.bowerbird.si/image/)): image resizing and encoding for custom backgrounds and icons.
+<!-- /kit:related -->
 
 ## Contributing
 

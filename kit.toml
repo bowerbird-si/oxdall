@@ -2,8 +2,8 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.3.1"
-commit = "197398330e5ae8990cee2a5b0f13241f09c3696f"
+version = "0.3.2"
+commit = "7f36222967538223988e71de6553097976d93889"
 
 [package]
 name = "oxdall"
@@ -11,7 +11,7 @@ slug = "oxdall"
 language = "rust"
 kind = "app-port"
 description = "Rust port of github.com/linuxserver/Heimdall: self-hosted application dashboard for Laravel for Rust. Community package, not affiliated with Laravel."
-status = "pre-release"          # pre-release until the first release, then alpha | beta | stable
+status = "alpha"                # pre-release until the first release, then alpha | beta | stable
 laravel = true
 maintenance = "active"          # active | maintenance | unmaintained
 security_sensitive = true
@@ -25,8 +25,20 @@ image = true
 targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 [readme]
-listed = false                  # true once the package's listing on oss.bowerbird.si is approved; the site lists only packages with true
+listed = true                   # true once the package's listing on oss.bowerbird.si is approved; the site lists only packages with true
 scorecard_badge = false         # true once an OpenSSF Scorecard report is published
+
+[[readme.related]]
+package = "oxblade"
+why = "the Blade template engine for Laravel for Rust web UIs"
+
+[[readme.related]]
+package = "oxblade-icons"
+why = "inline SVG icon rendering for dashboard tiles and controls"
+
+[[readme.related]]
+package = "laravel-rust-image"
+why = "image resizing and encoding for custom backgrounds and icons"
 
 [ci]
 services = ["mysql"]                   # postgres, redis, mysql: started by `kit ci` in CI

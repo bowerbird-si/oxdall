@@ -6,40 +6,21 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
 ### Added
 
-- Native HTTP and HTTPS container startup for sequential Heimdall volume swaps.
+- Heimdall `v2.8.5` 13-table schema initialization and in-place SQLite and MySQL/MariaDB repositories, including non-executing legacy job inventory.
+- Core dashboard with all 39 `oxblade`-migrated views, 27 locales with per-request locale selection, profile sessions (`$2y$` bcrypt, passwordless profiles, `public_front`, `/autologin/{uuid}`, trusted proxy identity and opt-in `AUTH_ROLES_ENABLE` filtering), tags (`folders`, `tags`, `categories`), pinning, drag ordering, trash/restore, per-user settings, quick launcher, `searchproviders.yaml`, 4 Foundation search redirects (`Whoogle`, `Searx`, `Jackett`, `NZBHydra`), and `HeimdallExport.json` export/import.
+- Embedded catalog of all 701 `linuxserver/Heimdall-Apps` entries (`GET /single/{appid}` + `POST /appload`) preserving private local `applications` rows and raw `items.description` bytes, with deterministic monogram fallbacks and launcher-only fallback for unported enhanced apps.
+- Declarative Tier 1 + Tier 2 TOML enhanced-app engine shipping 15 flagship home-lab apps (17 distinct `appid`s: `Sonarr`, `Radarr`, `Prowlarr`, `Bazarr`, `Plex`, `Jellyfin`, `Tautulli`, `Seerr`, `Jellyseerr`, `Overseerr`, `qBittorrent`, `SABnzbd`, `Transmission`, `Pi-hole` v5 & v6, `AdGuardHome`, `Portainer`, `Immich`), with auto-escaped `StatTile` rendering and per-identity fixtures.
+- Independent implementations of the allowlist SVG sanitizer, seeded geometric background generator, and LinuxServer-compatible `/config` HTTP/HTTPS (`rustls`) container bootstrap (`PUID`/`PGID`/`TZ`/`UMASK`/`FILE__*`, `/config/keys` cert reuse/auto-generation, digest-pinned multi-arch `Dockerfile`).
+- Configurable MySQL TLS (`DB_SSL_MODE`, `DB_SSL_CA`) and opt-in AES-256-GCM encryption (`OXDALL_ENCRYPT_CREDENTIALS=true`) for newly written connector descriptions while transparently reading legacy plaintext rows.
+- Six `libFuzzer` targets (`svg_sanitizer`, `nginx_access_gate`, `safe_url_policy`, `json_import`, `declarative_spec`, `connector_responses`) with committed seed corpora replayed in CI.
 
-- Embedded metadata for 701 Heimdall applications, with launcher-only fallback
-  for unported apps, private catalog entries, and generated monograms.
-- Live statistics for 17 app identities. Connector requests use bounded,
-  DNS-pinned requests and drop credentials on cross-origin redirects.
+### Security
 
-- Core dashboard with profile sessions, item and tag editors, preferences, quick launcher, local search providers and JSON import/export.
-- Embedded dashboard views and browser assets, independent SVG filtering and geometric backgrounds, and checked outbound icon and website lookups.
-
-- The package scaffold.
-- Heimdall 2.8.5 database initialization and in-place repositories for
-  SQLite and optional MySQL/MariaDB, including a non-executing job inventory.
-- LinuxServer dotenv and secret-file settings, nginx access gate, and 27 locales.
-- Oxdall CLI and the qBittorrent editor and live-stats routes.
-
-### Changed
-
-- Default builds include both SQLite and MySQL/MariaDB support.
-
-### Fixed
-
-- Refuse restricted nginx listeners and non-stock front-controller fallbacks at cutover.
-- Enforce opt-in proxy role filtering and reject unrecognized trusted proxy users.
-- Rate-limit failed Basic authentication, bound native connection lifetimes, and set
-  Secure on cookies issued over native HTTPS or a trusted HTTPS proxy.
-- Restrict private connector destinations to profile 1 or explicit opt-in. Bind all
-  saved connector fields to the original destination origin.
-- Apply saved locales per request and validate pin targets before writing.
-
-### Added configuration
-
-- Configurable MySQL TLS verification and optional AES-256-GCM encryption for new
-  connector descriptions. Existing plaintext data remains readable.
-- Pinned catalog metadata at `GET /single/{appid}` and corpus tests in the packaged crate.
+- Fail-closed `/config/nginx/` access-control gate executed before opening `:80`/`:443` (refusing loopback/custom-port/TLS-only listeners, restricting `try_files`, and unknown access directives unless explicitly opted out; enforcing recognized `.htpasswd` Basic auth).
+- CSRF tokens enforced across jQuery and native `fetch` (removing legacy CSRF exemptions and replacing state-mutating GET routes with POST).
+- Two-zone DNS-pinned IPv4/IPv6 SSRF policy permanently blocking cloud metadata and link-local addresses, stripping credentials/cookies on cross-origin redirects, gating LAN connector destinations to profile 1 or explicit opt-in, and binding all saved fields on `POST /test_config` to the original origin.
+- Shared failed-attempt rate limiting across form login, profile HTTP Basic auth (keyed by resolved profile ID), and inherited nginx Basic auth; bounded connection/body/response deadlines; dynamic `Secure` cookies on native HTTPS and trusted HTTPS proxies.
