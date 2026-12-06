@@ -1,14 +1,57 @@
-tagline = "A self-hosted dashboard that reads existing Heimdall data."
-lead = "Oxdall opens existing SQLite or MySQL dashboard data, keeps launcher tiles and profiles, and polls 35 verified enhanced-app identities."
+# The package's home page on oss.bowerbird.si (the docs site reads it at a pinned commit).
+# The docs overview is docs/index.md. Keep every claim and example in step with the README.
+
+tagline = "A self-hosted application dashboard that reads existing Heimdall data."
+lead = "Oxdall is a Rust port of linuxserver/Heimdall v2.8.5. It opens existing SQLite or MySQL dashboard databases, ships the embedded 701-app launcher catalog, polls 35 verified enhanced-app identities, and drops into a LinuxServer /config container volume with native HTTP and HTTPS."
+install = "cargo install --locked oxdall"
 
 [[feature]]
-title = "Keep your dashboard data"
-text = "Inspect or open a copy of an existing Heimdall database without migrating it in place."
+title = "Keep existing Heimdall data"
+text = "Opens existing Heimdall v2.8.5 SQLite and MySQL/MariaDB databases, profiles, bcrypt hashes, settings, tags, and custom uploads without migrating them in place."
 
 [[feature]]
-title = "Launch and monitor services"
-text = "Use the embedded launcher catalog and show live statistics for 35 verified enhanced-app identities."
+title = "701-app catalog and 35 live connectors"
+text = "Embeds all 701 Heimdall-Apps launcher entries and polls 35 verified shortlist enhanced-app identities with a declarative TOML engine plus narrow TrueNAS WebSocket and UniFi adapters."
 
 [[feature]]
-title = "Reuse the container volume"
-text = "Keep the existing /config layout and use native HTTP and HTTPS listeners."
+title = "Native LinuxServer /config container"
+text = "Drops into a LinuxServer Heimdall /config volume with PUID/PGID/TZ/UMASK, FILE__* secrets, persistent /config/keys TLS certificates, and fail-closed /config/nginx/ access checks."
+
+[[feature]]
+title = "Hardened by default"
+text = "Enforces session-bound CSRF tokens, POST mutations, allowlist SVG sanitization, and a DNS-pinned two-zone SSRF policy with bounded timeouts and body budgets."
+
+[[example]]
+title = "Run against an existing /config volume"
+text = "Start Oxdall with a copy of an existing Heimdall /config directory."
+lang = "sh"
+code = """
+docker run --rm -p 8080:80 -p 8443:443 \\
+  -e PUID=1000 -e PGID=1000 -e TZ=UTC \\
+  -v /path/to/heimdall-config-copy:/config \\
+  ghcr.io/bowerbird-si/oxdall:0.1.0
+"""
+
+[[example]]
+title = "Embed the Axum router in Rust"
+text = "Boot the router with an in-memory SQLite database and send a health request."
+lang = "rust"
+code = """
+use axum::{body::{Body, to_bytes}, http::Request};
+use oxdall::{config::Config, data::OxdallDb};
+use tower::ServiceExt as _;
+
+let dir = tempfile::tempdir()?;
+let config = Config::from_sources(
+    dir.path(),
+    dir.path().join(".env"),
+    [("DB_DATABASE", ":memory:")],
+)?;
+let db = OxdallDb::connect(&config.database).await?;
+let app = oxdall::web::router(config, db)?;
+let response = app
+    .oneshot(Request::builder().uri("/health").body(Body::empty())?)
+    .await?;
+let body = to_bytes(response.into_body(), 4096).await?;
+println!("{}", std::str::from_utf8(&body)?);
+"""

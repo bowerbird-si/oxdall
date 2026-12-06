@@ -6,7 +6,7 @@
 
 Rust port of [`github.com/linuxserver/Heimdall`](https://github.com/linuxserver/Heimdall): a self-hosted application dashboard. Community package, not affiliated with Laravel.
 
-**Status:** Pre-release. The core dashboard, profile sessions, search, and item import/export work on a copy of a Heimdall 2.8.5 volume. The built-in catalog lists 701 apps, and 17 app identities have live connectors.
+**Status:** Alpha. The core dashboard, profile sessions, search, and item import/export work on a copy of a Heimdall 2.8.5 volume. The built-in catalog lists 701 apps, and 35 active shortlist app identities have live connectors.
 
 ## Quick start
 
@@ -43,7 +43,7 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 
 ## Installation and configuration
 
-The commands below are for published releases. Until the first release, build from a checkout.
+Install a published release using crates.io, a prebuilt Linux archive, or the OCI image:
 
 <!-- kit:install -->
 - Install from crates.io with `cargo install --locked oxdall`.
