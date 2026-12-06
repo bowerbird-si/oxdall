@@ -95,6 +95,7 @@ pub(super) fn soap<'a, 'input>(
 
 pub(super) fn prometheus(input: &str) -> Result<Value, ConnectorError> {
     let mut metrics = Map::new();
+    let mut types: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
     let mut samples = 0;
     let mut has_metadata = false;
     for line in input.lines().map(str::trim_ascii) {
@@ -105,13 +106,20 @@ pub(super) fn prometheus(input: &str) -> Result<Value, ConnectorError> {
                 if name_len(name, true) != Some(name.len()) {
                     return Err(ConnectorError::Response);
                 }
-                if kind == "TYPE"
-                    && (!matches!(
-                        fields.next(),
-                        Some("counter" | "gauge" | "histogram" | "summary" | "untyped")
-                    ) || fields.next().is_some())
-                {
-                    return Err(ConnectorError::Response);
+                if kind == "TYPE" {
+                    let metric_type = fields.next().ok_or(ConnectorError::Response)?;
+                    if !matches!(
+                        metric_type,
+                        "counter" | "gauge" | "histogram" | "summary" | "untyped"
+                    ) || fields.next().is_some()
+                    {
+                        return Err(ConnectorError::Response);
+                    }
+                    if let Some(previous) = types.insert(name, metric_type)
+                        && previous != metric_type
+                    {
+                        return Err(ConnectorError::Response);
+                    }
                 }
                 has_metadata = true;
             }

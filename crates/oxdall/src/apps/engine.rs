@@ -154,6 +154,8 @@ async fn sequence<'a>(
                 };
             let mut seen = BTreeSet::new();
             let mut rows = Vec::new();
+            let mut attempted = 0usize;
+            let mut succeeded = 0usize;
             for segment in candidates
                 .filter(|s| safe_segment(s) && seen.insert(*s))
                 .take(MAX_FANOUT)
@@ -161,12 +163,16 @@ async fn sequence<'a>(
                 if Instant::now() >= deadline {
                     return Err(ConnectorError::Timeout);
                 }
+                attempted += 1;
                 let result = call(poll, step, config, token, Some(segment)).await;
                 if Instant::now() >= deadline {
                     return Err(ConnectorError::Timeout);
                 }
                 let data = match result {
-                    Ok((data, _)) => data,
+                    Ok((data, _)) => {
+                        succeeded += 1;
+                        data
+                    }
                     Err(ConnectorError::Request | ConnectorError::Response | ConnectorError::Timeout) => {
                         continue;
                     }
@@ -178,7 +184,7 @@ async fn sequence<'a>(
                     _ => {}
                 }
             }
-            if fanout.require_results && rows.is_empty() {
+            if (attempted > 0 && succeeded == 0) || (fanout.require_results && rows.is_empty()) {
                 return Err(ConnectorError::Response);
             }
             Data::Json(Value::Array(rows))
@@ -220,7 +226,10 @@ async fn call(
         spec::Method::Delete => Method::DELETE,
     };
     let mut headers = HeaderMap::new();
-    if matches!(step.response, spec::ResponseType::Json) {
+    if matches!(
+        step.response,
+        spec::ResponseType::Json | spec::ResponseType::JsonArrayOrData
+    ) {
         headers.insert(header::ACCEPT, HeaderValue::from_static("application/json"));
     }
     for auth in &step.auth {

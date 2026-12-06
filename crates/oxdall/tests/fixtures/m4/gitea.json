@@ -20,6 +20,7 @@
         ]
       },
       "headers": {
+        "accept": "application/json",
         "authorization": "token key"
       }
     }
@@ -34,6 +35,7 @@
         ]
       },
       "headers": {
+        "accept": "application/json",
         "authorization": "token key"
       }
     },
@@ -45,6 +47,7 @@
         {}
       ],
       "headers": {
+        "accept": "application/json",
         "authorization": "token key"
       }
     },
@@ -58,6 +61,7 @@
         ]
       },
       "headers": {
+        "accept": "application/json",
         "authorization": "token key"
       }
     }

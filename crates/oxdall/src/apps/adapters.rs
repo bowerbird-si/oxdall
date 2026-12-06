@@ -63,22 +63,24 @@ impl AsyncRead for BudgetStream {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> IoPoll<io::Result<()>> {
-        let before = buf.filled().len();
-        let result = Pin::new(&mut self.stream).poll_read(cx, buf);
+        let allowed = self.remaining.load(Ordering::Relaxed);
+        if allowed == 0 {
+            return IoPoll::Ready(Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "response byte budget exceeded",
+            )));
+        }
+        let limit = buf.remaining().min(allowed);
+        let mut sub = ReadBuf::new(buf.initialize_unfilled_to(limit));
+        let result = Pin::new(&mut self.stream).poll_read(cx, &mut sub);
         if matches!(result, IoPoll::Ready(Ok(()))) {
-            let read = buf.filled().len() - before;
-            let previous = self
+            let read = sub.filled().len();
+            buf.advance(read);
+            let _ = self
                 .remaining
                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
                     Some(n.saturating_sub(read))
                 });
-            if previous.is_ok_and(|n| read > n) {
-                buf.set_filled(before);
-                return IoPoll::Ready(Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "response byte budget exceeded",
-                )));
-            }
         }
         result
     }

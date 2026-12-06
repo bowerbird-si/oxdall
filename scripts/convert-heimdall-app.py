@@ -524,23 +524,49 @@ def paths(expr):
                 yield root, parts
 
 
-def trace_request(expr, local, requests, outgoing, seen=frozenset()):
+def trace_request(expr, local, requests, outgoing, seen=frozenset(), memo=None, budget=None):
     """Associate a decoder argument with a uniquely resolved request expression."""
-    found = {requests[args[0]]["id"] for _, args in calls(expr, outgoing)
-             if args and args[0] in requests}
-    for seq in walk(expr):
-        for node in seq:
-            key = spelling(node)
-            if key in local and key not in seen and len(seen) < 12:
-                found.update(trace_request(local[key], local, requests, outgoing, seen | {key}))
+    if memo is None:
+        memo = {}
+    if budget is None:
+        budget = [256]
+
+    def resolve(node_expr, active):
+        if budget[0] <= 0:
+            return set(), True
+        budget[0] -= 1
+        found = {requests[args[0]]["id"] for _, args in calls(node_expr, outgoing)
+                 if args and args[0] in requests}
+        if len(found) > 1:
+            return found, False
+        incomplete = False
+        for seq in walk(node_expr):
+            for node in seq:
+                key = spelling(node)
+                if key not in local:
+                    continue
+                if key in active or len(active) >= 12:
+                    incomplete = True
+                    continue
+                if key in memo:
+                    found.update(memo[key])
+                else:
+                    sub, sub_incomplete = resolve(local[key], active | {key})
+                    if not sub_incomplete:
+                        memo[key] = sub
+                    else:
+                        incomplete = True
+                    found.update(sub)
                 if len(found) > 1:
-                    return found
-    return found
+                    return found, False
+        return found, incomplete
+
+    return resolve(expr, seen)[0]
 
 
 def inspect(directory, *, enhanced_only=False):
     name = directory.name
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+    if not enhanced_only and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
         raise ValueError("expected a local app class directory")
     try:
         dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -561,6 +587,8 @@ def inspect(directory, *, enhanced_only=False):
             raise ValueError("app.json nesting exceeds the JSON parser limit") from exc
         if enhanced_only and (not isinstance(meta, dict) or meta.get("enhanced") is not True):
             return None
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise ValueError("expected a local app class directory")
         if not isinstance(meta, dict) or not isinstance(meta.get("appid"), str) or not APPID.fullmatch(meta["appid"]):
             raise ValueError("app.json does not specify a hexadecimal appid")
         blade = read(dir_fd, "config.blade.php", optional=True)

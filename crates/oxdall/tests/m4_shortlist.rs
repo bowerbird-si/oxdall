@@ -827,6 +827,10 @@ async fn uptimekuma_zero_monitors_and_invalid_responses() {
     for (response, status) in [
         ("<!doctype html><title>Login</title>", 200),
         ("# TYPE monitor_status not_a_type\n", 200),
+        (
+            "# TYPE monitor_status gauge\n# TYPE monitor_status counter\n",
+            200,
+        ),
         ("monitor_status 1\n", 500),
     ] {
         let mock = Mock::start(&[Exchange {
@@ -848,6 +852,29 @@ async fn uptimekuma_zero_monitors_and_invalid_responses() {
 #[tokio::test]
 async fn proxmox() {
     identity(include_str!("fixtures/m4/proxmox.json")).await;
+}
+
+#[tokio::test]
+async fn proxmox_all_qemu_failures_fail_while_empty_inventory_succeeds() {
+    let fixture: Fixture = serde_json::from_str(include_str!("fixtures/m4/proxmox.json")).unwrap();
+    let site = Site::new().await;
+
+    let mut failed_qemu = fixture.poll.clone();
+    failed_qemu[2].status = Some(500);
+    failed_qemu[2].response = json!({"error":"qemu unavailable"});
+    // Only nodes + status + failed qemu are requested before aborting.
+    let mock = Mock::start(&failed_qemu[..3]).await;
+    let id = site.tile(PROXMOX, &mock.url, &fixture.config).await;
+    assert_eq!(site.get(&format!("/get_stats/{id}")).await.2, DORMANT);
+    mock.assert_consumed();
+
+    let mut empty_qemu = fixture.poll.clone();
+    empty_qemu[2].response = json!({"data":[]});
+    let mock = Mock::start(&empty_qemu).await;
+    let id = site.tile(PROXMOX, &mock.url, &fixture.config).await;
+    let reply = site.get(&format!("/get_stats/{id}")).await;
+    assert!(reply.2.contains("0/0"), "{}", reply.2);
+    mock.assert_consumed();
 }
 
 #[tokio::test]

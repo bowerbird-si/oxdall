@@ -200,6 +200,18 @@ class Example {{
                 self.assertEqual(report["tier"], "manual_review")
                 self.assertIn(code, [d["code"] for d in report["diagnostics"] if isinstance(d, dict)])
 
+    def test_batch_ignores_non_app_dot_directories_and_bounds_decoder_trace(self):
+        for dot in (".git", ".github", ".agents"):
+            (self.root / dot).mkdir()
+            (self.root / dot / "marker").write_text("x")
+        chain = "$v0 = $res;" + "".join(f"$v{i} = [$v{i-1}, $v{i-1}];" for i in range(1, 14))
+        php = PHP.replace("function livestats() {", f"function livestats() {{ {chain}")
+        php = php.replace("json_decode($res->getBody())", "json_decode($v13)")
+        self.app("Diamond", php=php)
+        batch = json.loads(self.invoke("--batch", self.root).stdout)
+        self.assertEqual(batch["failures"], [])
+        self.assertEqual([report["class"] for report in batch["apps"]], ["Diamond"])
+
 
 if __name__ == "__main__":
     unittest.main()
