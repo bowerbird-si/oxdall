@@ -49,7 +49,8 @@ impl Access {
 enum Bucket {
     Login(i64),
     Lookup(i64),
-    ProfileBasic(String),
+    ProfileBasicId(i64),
+    ProfileBasicUnknown,
     NginxBasic(String),
 }
 
@@ -115,11 +116,29 @@ impl Limit {
         username: &str,
         nginx: bool,
     ) -> WebResult<BasicAttempt<'_>> {
-        let name = username.to_ascii_lowercase();
         let bucket = if nginx {
-            Bucket::NginxBasic(name)
+            Bucket::NginxBasic(username.to_ascii_lowercase())
         } else {
-            Bucket::ProfileBasic(name)
+            Bucket::ProfileBasicUnknown
+        };
+        let key = (peer.map(|ip| ip.to_canonical()), bucket);
+        let window = self.take(key.clone(), 10).ok_or(StatusCode::TOO_MANY_REQUESTS)?;
+        Ok(BasicAttempt {
+            limit: self,
+            key,
+            window,
+            failed: false,
+        })
+    }
+
+    pub fn profile_basic_attempt(
+        &self,
+        peer: Option<IpAddr>,
+        profile: Option<i64>,
+    ) -> WebResult<BasicAttempt<'_>> {
+        let bucket = match profile {
+            Some(id) => Bucket::ProfileBasicId(id),
+            None => Bucket::ProfileBasicUnknown,
         };
         let key = (peer.map(|ip| ip.to_canonical()), bucket);
         let window = self.take(key.clone(), 10).ok_or(StatusCode::TOO_MANY_REQUESTS)?;
@@ -192,13 +211,19 @@ async fn basic_identity(state: &Web, headers: &HeaderMap, peer: Option<IpAddr>) 
         return Ok(None);
     };
     // A request behind the nginx gate has already proved these exact credentials
+    let user = state.db.user_by_name(&name).await.map_err(internal)?;
+    // When inherited nginx Basic auth is active, the outer middleware has already verified
     // and passed its limiter. The same header is not a second failed Basic attempt.
     let attempt = if matches!(state.policy, crate::nginx_gate::NginxAccessPolicy::BasicAuth(_)) {
         None
     } else {
-        Some(state.limit.basic_attempt(peer, &name, false)?)
+        Some(
+            state
+                .limit
+                .profile_basic_attempt(peer, user.as_ref().map(|u| u.id))?,
+        )
     };
-    if let Some(user) = state.db.user_by_name(&name).await.map_err(internal)?
+    if let Some(user) = user
         && verify(state, &user, password).await?
     {
         return Ok(Some(user));

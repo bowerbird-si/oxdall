@@ -54,3 +54,10 @@ path = "fuzz_targets/declarative_spec.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "connector_responses"
+path = "fuzz_targets/connector_responses.rs"
+test = false
+doc = false
+bench = false

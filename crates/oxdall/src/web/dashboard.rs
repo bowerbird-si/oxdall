@@ -410,7 +410,10 @@ async fn page(state: &Web, access: &Access, tag: Option<&str>) -> WebResult<Resp
     if let Some(current) = current {
         apps = children(current.id);
     } else if mode == "categories" {
-        for tag in shown.iter().filter(|i| i.kind == 1 && (i.id == 0 || i.pinned)) {
+        for tag in inventory
+            .iter()
+            .filter(|i| i.kind == 1 && (i.id == 0 || i.pinned))
+        {
             let apps = children(tag.id);
             if !apps.is_empty() {
                 categories.push(Category {

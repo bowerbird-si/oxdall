@@ -56,6 +56,8 @@ fn inspect_inner(config_dir: &Path) -> Result<NginxAccessPolicy> {
         realms: BTreeSet::new(),
         stores: BTreeSet::new(),
         off: false,
+        http_listen: false,
+        https_listen: false,
     };
     let main = dir.join("nginx.conf");
     if present(&main)? {
@@ -64,6 +66,12 @@ fn inspect_inner(config_dir: &Path) -> Result<NginxAccessPolicy> {
     let sites = dir.join("site-confs");
     if present(&sites)? {
         scan.directory(&sites, 0, Scope::Http)?;
+    }
+    if scan.https_listen && !scan.http_listen {
+        return Err(unmanaged(
+            &dir,
+            "nginx config disables plaintext HTTP; serve behind a reverse proxy or explicitly delegate access control",
+        ));
     }
     if scan.realms.is_empty() {
         if present(&dir.join(".htpasswd"))? || present(&config_dir.join(".htpasswd"))? {
@@ -136,6 +144,8 @@ struct Scan<'a> {
     realms: BTreeSet<String>,
     stores: BTreeSet<PathBuf>,
     off: bool,
+    http_listen: bool,
+    https_listen: bool,
 }
 
 impl Scan<'_> {
@@ -255,7 +265,13 @@ impl Scan<'_> {
                 self.stores.insert(target);
             }
             (_, "include", [target]) => self.include(path, scope, depth + 1, target)?,
-            (Scope::Server, "listen", [address, options @ ..]) if stock_listen(address, options) => (),
+            (Scope::Server, "listen", [address, options @ ..]) if stock_listen(address, options) => {
+                if matches!(*address, "80" | "[::]:80") {
+                    self.http_listen = true;
+                } else {
+                    self.https_listen = true;
+                }
+            }
             (
                 Scope::Server | Scope::RootLocation | Scope::PhpLocation,
                 "try_files",
@@ -315,13 +331,20 @@ impl Scan<'_> {
 }
 
 fn stock_listen(address: &str, options: &[&str]) -> bool {
-    matches!(address, "80" | "[::]:80" | "443" | "[::]:443")
-        && options.iter().enumerate().all(|(i, option)| {
-            matches!(
-                *option,
-                "ssl" | "http2" | "default_server" | "deferred" | "reuseport"
-            ) && !options[..i].contains(option)
-        })
+    let valid_options = options.iter().enumerate().all(|(i, option)| {
+        matches!(
+            *option,
+            "ssl" | "http2" | "default_server" | "deferred" | "reuseport"
+        ) && !options[..i].contains(option)
+    });
+    if !valid_options {
+        return false;
+    }
+    match address {
+        "80" | "[::]:80" => !options.contains(&"ssl"),
+        "443" | "[::]:443" => options.contains(&"ssl"),
+        _ => false,
+    }
 }
 
 fn harmless(scope: Scope, name: &str) -> bool {
@@ -476,7 +499,8 @@ mod tests {
         let site = dir.join("default.conf");
         for (directive, allowed) in [
             ("listen 80 default_server deferred;", true),
-            ("listen [::]:443 ssl http2 reuseport;", true),
+            ("listen 80; listen [::]:443 ssl http2 reuseport;", true),
+            ("listen [::]:443 ssl http2 reuseport;", false),
             ("listen 127.0.0.1:80;", false),
             ("listen [::1]:443 ssl;", false),
             ("listen 192.0.2.1:80;", false),
@@ -579,6 +603,10 @@ mod tests {
             "auth_basic \"unterminated",
             "satisfy any;",
             "include ;",
+            "listen 443 ssl default_server;",
+            "listen [::]:443 ssl;",
+            "listen 80 ssl;",
+            "listen 443;",
         ] {
             fs::write(sites.join("default.conf"), format!("server {{ {rule} }}")).unwrap();
             assert!(
