@@ -61,6 +61,10 @@ struct Web {
 /// ```
 pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
     let policy = nginx_gate::inspect(&config.config_dir, config.allow_unmanaged_nginx)?;
+    router_with_policy(config, db, policy)
+}
+
+pub(crate) fn router_with_policy(config: Config, db: OxdallDb, policy: NginxAccessPolicy) -> Result<Router> {
     let catalog = Catalog::embedded()?;
     let views = views::environment(catalog);
     let sessions = Arc::new(session::Sessions::new(&config)?);
@@ -94,10 +98,9 @@ pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
         .merge(search_routes::routes())
         .layer(DefaultBodyLimit::max(auth::MAX_BODY))
         .layer(middleware::from_fn_with_state(state.clone(), auth::gate))
-        .layer(middleware::from_fn_with_state(state.clone(), nginx_auth))
         .with_state(state.clone());
     let prefix = state.config.app_url.path().trim_end_matches('/');
-    Ok(if prefix.is_empty() {
+    let router = if prefix.is_empty() {
         routes
     } else {
         Router::new().nest(prefix, routes).route(
@@ -107,7 +110,8 @@ pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
                 move || async move { axum::response::Redirect::to(&go) }
             }),
         )
-    })
+    };
+    Ok(router.layer(middleware::from_fn_with_state(state, nginx_auth)))
 }
 
 fn basic(headers: &HeaderMap) -> Option<(String, Vec<u8>)> {

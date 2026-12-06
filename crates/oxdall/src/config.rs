@@ -83,7 +83,7 @@ pub struct Config {
     pub allow_unmanaged_nginx: bool,
     /// Opt-in to editing custom JavaScript, reserved for the settings editor.
     pub allow_custom_js: bool,
-    /// Operator opt-out of the future native HTTPS listener.
+    /// Operator opt-out of the native HTTPS listener in container mode.
     pub disable_https: bool,
 }
 
@@ -137,13 +137,7 @@ impl Config {
                 });
             }
         };
-        let mut values = BTreeMap::new();
-        if let Some(file) = file {
-            for pair in dotenvy::from_read_iter(file) {
-                let (key, value) = pair.map_err(|_| invalid(".env"))?;
-                values.entry(key).or_insert(value);
-            }
-        }
+        let mut values = file.map(parse_dotenv).transpose()?.unwrap_or_default();
         let mut secrets = BTreeMap::new();
         for (key, value) in process {
             let Ok(key) = key.into().into_string() else {
@@ -164,6 +158,10 @@ impl Config {
                 })?;
             values.insert(key, value.trim_end_matches(['\r', '\n']).to_owned());
         }
+        Self::from_values(config_dir, &values)
+    }
+
+    pub(crate) fn from_values(config_dir: PathBuf, values: &BTreeMap<String, String>) -> Result<Self> {
         let get = |key| values.get(key).map(String::as_str);
         let boolean = |key| match get(key).map(str::to_ascii_lowercase).as_deref() {
             None | Some("" | "0" | "false" | "(false)" | "no" | "off") => Ok(false),
@@ -264,11 +262,20 @@ impl Config {
     }
 }
 
+pub(crate) fn parse_dotenv(input: impl std::io::Read) -> Result<BTreeMap<String, String>> {
+    let mut values = BTreeMap::new();
+    for pair in dotenvy::from_read_iter(input) {
+        let (key, value) = pair.map_err(|_| invalid(".env"))?;
+        values.entry(key).or_insert(value);
+    }
+    Ok(values)
+}
+
 fn invalid(key: &str) -> OxdallError {
     OxdallError::InvalidConfig { key: key.into() }
 }
 
-const KNOWN: &[&str] = &[
+pub(crate) const KNOWN: &[&str] = &[
     "APP_KEY",
     "APP_URL",
     "FORCE_HTTPS",
@@ -288,6 +295,7 @@ const KNOWN: &[&str] = &[
     "OXDALL_ALLOW_CUSTOM_JS",
     "OXDALL_DISABLE_HTTPS",
     "OXDALL_SQLITE_JOURNAL_MODE",
+    "OXDALL_FETCH_CATALOG_ICONS",
 ];
 
 #[cfg(test)]

@@ -4,6 +4,8 @@
 
 mod apps;
 pub mod config;
+#[cfg(unix)]
+pub mod container;
 pub mod data;
 pub mod i18n;
 mod media;

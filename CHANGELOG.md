@@ -8,6 +8,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ### Added
 
+- Native HTTP and HTTPS container startup for sequential Heimdall volume swaps.
+
 - Embedded metadata for 701 Heimdall applications, with launcher-only fallback
   for unported apps, private catalog entries, and generated monograms.
 - Live statistics for 17 app identities. Connector requests use bounded,

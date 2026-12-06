@@ -1,11 +1,12 @@
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-# Verify adds the executable, runtime assets and licences to /opt/app.
+# Release verification appends COPY ${TARGETARCH}/ /opt/app/ for both architectures.
 WORKDIR /opt/app
-RUN install -d -o 65532 -g 65532 /config
-VOLUME ["/config"]
-# Serve HTTP on port 80. Terminate TLS at a reverse proxy.
-ENV OXDALL_BIND=0.0.0.0:80
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/*
+ENV TZ=UTC
 EXPOSE 80 443
-USER 65532:65532
+VOLUME ["/config"]
+HEALTHCHECK CMD ["/opt/app/oxdall", "--healthcheck"]
 ENTRYPOINT ["/opt/app/oxdall"]
-CMD ["serve"]
+CMD ["serve", "--container"]

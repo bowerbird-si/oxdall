@@ -19,7 +19,8 @@ database read-only. For MySQL or MariaDB, create an empty schema first when
 testing fresh initialization.
 
 `serve` listens on `127.0.0.1:8080` by default. Change the address with
-`OXDALL_BIND`. Oxdall serves HTTP directly. Keep the listener behind a TLS reverse proxy
+`OXDALL_BIND`. Plain `serve` uses HTTP. Use [container mode](container.md) for native TLS,
+or keep the plain listener behind a TLS reverse proxy
 when accessing it remotely. Set `APP_URL` to the browser-facing origin and
 optional mount path, for example `https://dashboard.example.test/heimdall`.
 Forward the path without stripping the prefix. Configure a stable Laravel-style

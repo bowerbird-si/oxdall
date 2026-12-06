@@ -27,7 +27,7 @@ count = 0
 source = "self"
 
 [parity]
-level = "partial"
+level = "core"
 verified = 2026-12-06
 
 [[ability]]
@@ -192,8 +192,15 @@ core = false
 
 [[ability]]
 id = "container.linuxserver_dropin"
-upstream = "Clean-room multi-arch OCI image (:80/:443 rustls, PUID/PGID/TZ/UMASK, /config/keys)"
-status = "planned"
+upstream = "LinuxServer /config swap with native HTTP and HTTPS, PUID/PGID/TZ/UMASK, and persistent TLS keys"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m3_container_swap.rs::populated_heimdall_volume_swaps_sequentially",
+  "crates/oxdall/tests/m3_container_swap.rs::nginx_basic_auth_is_enforced_on_both_listeners",
+  "crates/oxdall/tests/m3_container_swap.rs::unmanaged_nginx_fails_before_either_bind_unless_overridden",
+  "crates/oxdall/tests/m3_container_swap.rs::tls_pair_is_generated_reused_or_rejected_if_incomplete",
+  "crates/oxdall/tests/m3_container_swap.rs::file_secrets_override_dotenv_and_supported_apps_are_ignored",
+]
 core = true
 
 [[ability]]
@@ -212,7 +219,7 @@ reason = "Licence compliance: Font Awesome Pro cannot be redistributed in an MIT
 
 [[ability]]
 id = "assets.geometric_background"
-upstream = "Clean-room MIT seeded geometric background replacing GPLv3 Trianglify"
+upstream = "Independent MIT seeded geometric background replacing GPLv3 Trianglify"
 status = "diverged"
 core = false
 reason = "Licence compliance: GPLv3 Trianglify cannot be bundled in MIT distribution; preserves trianglify and trianglify_seed settings with deterministic SVG geometry."

@@ -1,4 +1,4 @@
-# Clean-room behaviour specification: container bootstrap & OCI image
+# Behaviour specification for an independent implementation: container bootstrap & OCI image
 
 **Purpose:** Define observable behaviour for Oxdall's LinuxServer-compatible `/config` container bootstrap and multi-arch MIT OCI image without reading, copying, or adapting any GPLv3 scripts or Dockerfile from `linuxserver/docker-heimdall` or `linuxserver/docker-baseimage-alpine-nginx`. A fresh implementer who has never read those GPL repositories implements this specification in pure Rust (`#![forbid(unsafe_code)]`) and a clean MIT Dockerfile.
 
@@ -39,6 +39,6 @@
    - When started as root in a container, bind TCP listeners on `0.0.0.0:80` and (if enabled) `0.0.0.0:443` **before** dropping privileges to `PUID:PGID` (or rely on `CAP_NET_BIND_SERVICE`), then drop supplementary groups, GID, and UID before starting the HTTP server runtime so no untrusted network input is ever handled as root.
    - Verify via automated test under `net.ipv4.ip_unprivileged_port_start=1024` (or simulated non-root capability check).
 
-6. **Multi-arch MIT OCI image (`docker/Dockerfile`):**
-   - Multi-stage build targeting `linux/amd64` and `linux/arm64` producing a minimal runtime image containing ONLY the static/minimal `oxdall` binary, CA certificates (`ca-certificates`), and timezone data (`tzdata`).
+6. **Multi-arch MIT OCI image (`Dockerfile`):**
+   - Build for `linux/amd64` and `linux/arm64` using the package kit’s separately cross-compiled binary stage. Use one digest-pinned Ubuntu runtime base with CA certificates and timezone data.
    - Zero Nginx, zero PHP, zero s6-overlay. Declares `VOLUME ["/config"]`, `EXPOSE 80 443`, `HEALTHCHECK` against `/health`.

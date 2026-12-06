@@ -1,4 +1,4 @@
-# Clean-room behaviour specification: allowlist SVG sanitizer
+# Behaviour specification for an independent implementation: allowlist SVG sanitizer
 
 **Purpose:** Define observable behaviour for Oxdall's internal SVG sanitizer without referencing or deriving from any GPL/LGPL sanitizer implementation. A fresh implementer who has never read `enshrined/svg-sanitize` or any copyleft SVG sanitizer implements this specification in pure Rust (`#![forbid(unsafe_code)]`).
 

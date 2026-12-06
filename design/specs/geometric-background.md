@@ -1,4 +1,4 @@
-# Clean-room behaviour specification: seeded geometric triangle background
+# Behaviour specification for an independent implementation: seeded geometric triangle background
 
 **Purpose:** Define observable behaviour for Oxdall's optional geometric low-poly background generator without referencing or deriving from any GPL library (`Trianglify`). A fresh implementer who has never read `Trianglify` source code implements this specification in pure Rust (`#![forbid(unsafe_code)]`) or clean MIT TypeScript.
 
