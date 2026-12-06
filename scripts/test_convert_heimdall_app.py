@@ -239,6 +239,32 @@ class Example {{
         self.assertNotIn("step", report["stats"][0])
         self.assertIn("trace_limit", [d["code"] for d in report["diagnostics"] if isinstance(d, dict)])
 
+        # Also preserve truncation when a later branch finds two request IDs.
+        deep_chain = "$d12 = 'x';" + "".join(f"$d{i} = $d{i+1};" for i in range(11, -1, -1))
+        deep_setup = (
+            "$res1 = parent::execute($this->url('first'));"
+            "$res2 = parent::execute($this->url('second'));"
+            + deep_chain
+            + "$mix = [$d0, $res1, $res2];"
+            "$details = json_decode($mix);"
+            "$data['count'] = $details->count;"
+        )
+        deep_php = (
+            "<?php namespace App\\SupportedApps\\DeepTrunc;\n"
+            "class DeepTrunc extends \\App\\SupportedApps implements \\App\\EnhancedApps {\n"
+            "  public function test() { parent::execute($this->url('first')); }\n"
+            f"  public function livestats() {{ {deep_setup} }}\n"
+            "  public function url($endpoint) { return parent::normaliseurl($this->config->url) . 'api/' . $endpoint; }\n"
+            "}\n"
+        )
+        deep_app = self.app("DeepTrunc", php=deep_php)
+        deep_result = self.invoke(deep_app, "--json-diagnostics")
+        deep_draft = tomllib.loads(deep_result.stdout)
+        deep_report = json.loads(deep_result.stderr)
+        self.assertNotIn("pairs", deep_draft)
+        self.assertNotIn("step", deep_report["stats"][0])
+        self.assertIn("trace_limit", [d["code"] for d in deep_report["diagnostics"] if isinstance(d, dict)])
+
 
 if __name__ == "__main__":
     unittest.main()

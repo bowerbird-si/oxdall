@@ -563,7 +563,7 @@ def trace_request(expr, local, requests, outgoing, seen=frozenset(), memo=None, 
                         truncated = truncated or sub_truncated
                     found.update(sub)
                 if len(found) > 1:
-                    return found, False, False
+                    return found, cycled, truncated
         return found, cycled, truncated
 
     found, _, truncated = resolve(expr, seen)
