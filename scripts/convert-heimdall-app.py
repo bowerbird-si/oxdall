@@ -533,35 +533,41 @@ def trace_request(expr, local, requests, outgoing, seen=frozenset(), memo=None, 
 
     def resolve(node_expr, active):
         if budget[0] <= 0:
-            return set(), True
+            return set(), False, True
         budget[0] -= 1
         found = {requests[args[0]]["id"] for _, args in calls(node_expr, outgoing)
                  if args and args[0] in requests}
         if len(found) > 1:
-            return found, False
-        incomplete = False
+            return found, False, False
+        cycled = False
+        truncated = False
         for seq in walk(node_expr):
             for node in seq:
                 key = spelling(node)
                 if key not in local:
                     continue
-                if key in active or len(active) >= 12:
-                    incomplete = True
+                if key in active:
+                    cycled = True
+                    continue
+                if len(active) >= 12:
+                    truncated = True
                     continue
                 if key in memo:
                     found.update(memo[key])
                 else:
-                    sub, sub_incomplete = resolve(local[key], active | {key})
-                    if not sub_incomplete:
+                    sub, sub_cycled, sub_truncated = resolve(local[key], active | {key})
+                    if not sub_cycled and not sub_truncated:
                         memo[key] = sub
                     else:
-                        incomplete = True
+                        cycled = cycled or sub_cycled
+                        truncated = truncated or sub_truncated
                     found.update(sub)
                 if len(found) > 1:
-                    return found, False
-        return found, incomplete
+                    return found, False, False
+        return found, cycled, truncated
 
-    return resolve(expr, seen)[0]
+    found, _, truncated = resolve(expr, seen)
+    return found, truncated
 
 
 def inspect(directory, *, enhanced_only=False):
@@ -692,9 +698,16 @@ def inspect_sources(name, meta, blade, source):
                     path = ".".join(parts)
                 else:
                     path = "#/" + "/".join(p.replace("~", "~0").replace("/", "~1") for p in parts)
-                ids = trace_request(decoder[1][0], local, requests, outgoing)
+                ids, truncated = trace_request(decoder[1][0], local, requests, outgoing)
                 item = {"root": root, "path": path, "decoder": "xml" if is_xml else "json"}
-                if len(ids) == 1:
+                if truncated:
+                    if "trace_limit" not in expansion_errors:
+                        expansion_errors.add("trace_limit")
+                        notes.append({
+                            "code": "trace_limit",
+                            "message": "request tracing hit its depth or work budget; verify statistic bindings manually",
+                        })
+                elif len(ids) == 1:
                     ident = next(iter(ids))
                     item["step"] = ident
                     step = next(s for s in steps[kind] if s["id"] == ident)

@@ -212,6 +212,33 @@ class Example {{
         self.assertEqual(batch["failures"], [])
         self.assertEqual([report["class"] for report in batch["apps"]], ["Diamond"])
 
+    def test_truncated_decoder_trace_does_not_misassign_step(self):
+        # 260 distinct local refs exceed the 256-step trace budget before reaching $res2.
+        refs = [f"$n{i}" for i in range(260)]
+        setup = (
+            "$res1 = parent::execute($this->url('first'));"
+            "$res2 = parent::execute($this->url('second'));"
+            + "".join(f"$n{i} = 'x';" for i in range(260))
+            + f"$mix = [$res1, {', '.join(refs)}, $res2];"
+            "$details = json_decode($mix);"
+            "$data['count'] = $details->count;"
+        )
+        php = (
+            "<?php namespace App\\SupportedApps\\Truncated;\n"
+            "class Truncated extends \\App\\SupportedApps implements \\App\\EnhancedApps {\n"
+            "  public function test() { parent::execute($this->url('first')); }\n"
+            f"  public function livestats() {{ {setup} }}\n"
+            "  public function url($endpoint) { return parent::normaliseurl($this->config->url) . 'api/' . $endpoint; }\n"
+            "}\n"
+        )
+        app = self.app("Truncated", php=php)
+        result = self.invoke(app, "--json-diagnostics")
+        draft = tomllib.loads(result.stdout)
+        report = json.loads(result.stderr)
+        self.assertNotIn("pairs", draft)
+        self.assertNotIn("step", report["stats"][0])
+        self.assertIn("trace_limit", [d["code"] for d in report["diagnostics"] if isinstance(d, dict)])
+
 
 if __name__ == "__main__":
     unittest.main()
