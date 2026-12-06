@@ -178,7 +178,7 @@ async fn import(
         .map_err(crate::OxdallError::from)
         .map_err(internal)?;
     for item in items {
-        create_item(&mut tx, &access, item, &mut resolved).await?;
+        create_item(&mut tx, &access, item, &mut resolved, &state.apps).await?;
     }
     tx.commit()
         .await
@@ -192,6 +192,7 @@ async fn create_item(
     access: &Access,
     item: Transfer,
     resolved: &mut std::collections::BTreeMap<String, i64>,
+    catalog: &crate::apps::catalog::Catalog,
 ) -> WebResult<()> {
     let mut parents = Vec::new();
     for tag in item.tags {
@@ -233,6 +234,7 @@ async fn create_item(
         parents.push(0);
     }
     let app = match item.appid.as_deref() {
+        Some(id) if catalog.get(id).is_some() => catalog.get(id).map(|app| app.class.clone()),
         Some(id) => {
             // Use this transaction's connection (SQLite may have a one-slot pool).
             sqlx::query_scalar::<_, String>("SELECT name FROM applications WHERE appid = ?")

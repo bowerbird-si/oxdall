@@ -1,0 +1,51 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "8a5cd39a1a5dff323d63bbe45fffe0c9c03bd2e7"
+name = "Radarr"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "movie"
+path = "api/v3/movie"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[poll]]
+id = "queue"
+path = "api/v3/queue"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[test]]
+id = "test"
+path = "api/v3/system/status"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[pairs]]
+id = "missing"
+label = "Missing"
+step = "movie"
+path = "$"
+fallback = 0
+reduce = "count"
+filters = [{ path = "monitored", op = "filter_eq", value = true }, { path = "isAvailable", op = "filter_eq", value = true }, { path = "hasFile", op = "filter_eq", value = false }]
+
+[[pairs]]
+id = "queue"
+label = "Queue"
+step = "queue"
+path = "records"
+fallback = 0
+reduce = "count"

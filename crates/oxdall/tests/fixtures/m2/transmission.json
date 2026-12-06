@@ -1,0 +1,196 @@
+{
+  "appid": "34899a33e3d7e33e1966b921ea250350fc71591a",
+  "name": "Transmission",
+  "settings": {
+    "username": "fixture-user",
+    "password": "fixture-password"
+  },
+  "test": [
+    {
+      "path": "/transmission/rpc",
+      "response": "",
+      "headers": {
+        "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ=",
+        "!x-transmission-session-id": ""
+      },
+      "method": "POST",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "percentDone",
+            "status",
+            "rateDownload",
+            "rateUpload"
+          ]
+        }
+      },
+      "reply_headers": {
+        "x-transmission-session-id": "fixture-id"
+      },
+      "status": 409
+    },
+    {
+      "path": "/transmission/rpc",
+      "response": {
+        "result": "success",
+        "arguments": {
+          "torrents": [
+            {
+              "status": 4,
+              "rateDownload": 2000,
+              "rateUpload": 4
+            }
+          ]
+        }
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ=",
+        "x-transmission-session-id": "fixture-id"
+      },
+      "method": "POST",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "percentDone",
+            "status",
+            "rateDownload",
+            "rateUpload"
+          ]
+        }
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/transmission/rpc",
+      "response": "",
+      "headers": {
+        "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ=",
+        "!x-transmission-session-id": ""
+      },
+      "method": "POST",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "percentDone",
+            "status",
+            "rateDownload",
+            "rateUpload"
+          ]
+        }
+      },
+      "reply_headers": {
+        "x-transmission-session-id": "fixture-id"
+      },
+      "status": 409
+    },
+    {
+      "path": "/transmission/rpc",
+      "response": {
+        "result": "success",
+        "arguments": {
+          "torrents": [
+            {
+              "status": 4,
+              "rateDownload": 2000,
+              "rateUpload": 4
+            }
+          ]
+        }
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ=",
+        "x-transmission-session-id": "fixture-id"
+      },
+      "method": "POST",
+      "body": {
+        "method": "torrent-get",
+        "arguments": {
+          "fields": [
+            "percentDone",
+            "status",
+            "rateDownload",
+            "rateUpload"
+          ]
+        }
+      }
+    }
+  ],
+  "labels": {
+    "Downloading": "1",
+    "Seeding": "0",
+    "Download": "2.00 kB/s",
+    "Upload": "4 B/s"
+  },
+  "status": "active",
+  "variants": [
+    {
+      "settings": {},
+      "poll": [
+        {
+          "path": "/transmission/rpc",
+          "response": "",
+          "headers": {
+            "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ=",
+            "!x-transmission-session-id": ""
+          },
+          "method": "POST",
+          "body": {
+            "method": "torrent-get",
+            "arguments": {
+              "fields": [
+                "percentDone",
+                "status",
+                "rateDownload",
+                "rateUpload"
+              ]
+            }
+          },
+          "reply_headers": {
+            "x-transmission-session-id": "fixture-id"
+          },
+          "status": 409
+        },
+        {
+          "path": "/transmission/rpc",
+          "response": {
+            "result": "success",
+            "arguments": {
+              "torrents": [
+                {
+                  "status": 6,
+                  "rateDownload": 2000,
+                  "rateUpload": 4
+                }
+              ]
+            }
+          },
+          "headers": {
+            "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ=",
+            "x-transmission-session-id": "fixture-id"
+          },
+          "method": "POST",
+          "body": {
+            "method": "torrent-get",
+            "arguments": {
+              "fields": [
+                "percentDone",
+                "status",
+                "rateDownload",
+                "rateUpload"
+              ]
+            }
+          }
+        }
+      ],
+      "status": "inactive",
+      "labels": {
+        "Downloading": "0",
+        "Seeding": "1"
+      }
+    }
+  ]
+}

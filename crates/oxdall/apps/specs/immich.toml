@@ -1,0 +1,50 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "101e12b916274de5d628fad717f09c5ca302b5c2"
+name = "Immich"
+active_on = ["stats"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "api_key"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "stats"
+path = "api/server/statistics"
+auth = [{ type = "header", name = "x-api-key", field = "api_key" }]
+check = { path = "usage" }
+
+[[pairs]]
+id = "photos"
+label = "Pics"
+step = "stats"
+path = "photos"
+fallback = 0
+format = "compact"
+
+[[pairs]]
+id = "videos"
+label = "Vids"
+step = "stats"
+path = "videos"
+fallback = 0
+format = "compact"
+
+[[pairs]]
+id = "usage"
+label = "Usage"
+step = "stats"
+path = "usage"
+fallback = 0
+format = "gib"

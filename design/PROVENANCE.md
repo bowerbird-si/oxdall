@@ -10,6 +10,7 @@ adapted to native view data. The carried-through license notices are in [NOTICE]
 
 | Behaviour | Reference, not redistributed | Specification | Implementation |
 | --- | --- | --- | --- |
+| Embedded app metadata and connector contracts | Heimdall-Apps at `7530e5209256`, MIT | [M2 catalog and connector provenance](m2-connectors.md) | Metadata and TOML only. No upstream logos are included. |
 | SVG icon filtering | [enshrined/svg-sanitize 1.1.1](https://github.com/darylldoyle/svg-sanitizer/tree/1976ff93c8d8a234cdd3ff99626bd43ecf11bf49), GPL-2.0-or-later | [SVG sanitization](specs/svg-sanitizer.md) | [svg_sanitizer.rs](../crates/oxdall/src/media/svg_sanitizer.rs), integrated in M1 |
 | Deterministic geometric background | Trianglify, GPLv3, as bundled by [Heimdall v2.8.5](https://github.com/linuxserver/Heimdall/tree/1d1f324bf552420e8aa05ea57762b10ffadd241b) | [Geometric background](specs/geometric-background.md) | [geometric_bg.rs](../crates/oxdall/src/media/geometric_bg.rs), integrated in M1 |
 | Container bootstrap behaviour | [linuxserver/docker-heimdall v2.8.5-ls376](https://github.com/linuxserver/docker-heimdall/tree/cd84b157063a37cf773ea410cd9149cdd8603425), GPLv3 | [Container bootstrap](specs/container-bootstrap.md) | Independent implementation prepared separately. Not integrated or shipped in M1. |

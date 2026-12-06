@@ -1,0 +1,5 @@
+<ul class="livestats" aria-label="{{ title }}">
+@foreach(pair in pairs)
+    <li><span class="title">{{ pair.label }}</span> <strong>{{ pair.value }}</strong></li>
+@endforeach
+</ul>

@@ -652,6 +652,13 @@ impl OxdallDb {
             .await?)
     }
 
+    pub(crate) async fn applications(&self) -> Result<Vec<Application>> {
+        Ok(sqlx::query(Application::SELECT)
+            .try_map(Application::decode)
+            .fetch_all(&self.pool)
+            .await?)
+    }
+
     /// Adds one catalog row without replacing names, revisions, or private rows.
     pub async fn insert_application(&self, appid: &str, name: &str, enhanced: bool) -> Result<()> {
         sqlx::query("INSERT INTO applications (appid, name, enhanced, created_at, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")

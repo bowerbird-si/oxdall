@@ -1,0 +1,43 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "085f0b437f9bf9c98bb68b745c8dcf323a7e0499"
+name = "Bazarr"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "badges"
+path = "api/badges"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[test]]
+id = "test"
+path = "api/systemstatus"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[pairs]]
+id = "movies"
+label = "Movies"
+step = "badges"
+path = "movies"
+fallback = 0
+
+[[pairs]]
+id = "episodes"
+label = "Episodes"
+step = "badges"
+path = "episodes"
+fallback = 0

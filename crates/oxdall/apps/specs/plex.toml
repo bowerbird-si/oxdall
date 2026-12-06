@@ -1,0 +1,77 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "aebda823a279b219476c565be863d83739999502"
+name = "Plex"
+default_port = 32400
+root_path = true
+active_on = ["section1", "section2"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "token"
+label = "Token"
+kind = "secret"
+
+[[fields]]
+key = "section_1_key"
+label = "First library section ID"
+kind = "integer"
+
+[[fields]]
+key = "section_2_key"
+label = "Second library section ID"
+kind = "integer"
+
+[[fields]]
+key = "dataonly"
+label = "Data only"
+kind = "hidden"
+default = "1"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[poll]]
+id = "section1"
+path = "library/sections/{section_1_key}/all"
+auth = [{ type = "query", name = "X-Plex-Token", field = "token" }]
+response = "xml"
+when = { field = "section_1_key", op = "positive" }
+
+[[poll]]
+id = "section2"
+path = "library/sections/{section_2_key}/all"
+auth = [{ type = "query", name = "X-Plex-Token", field = "token" }]
+response = "xml"
+when = { field = "section_2_key", op = "positive" }
+
+[[test]]
+id = "test"
+path = "library/recentlyAdded"
+auth = [{ type = "query", name = "X-Plex-Token", field = "token" }]
+response = "xml"
+
+[[pairs]]
+id = "size1"
+label = "Library"
+step = "section1"
+path = "/MediaContainer/@size"
+label_path = "/MediaContainer/@librarySectionTitle"
+
+[[pairs]]
+id = "size2"
+label = "Library"
+step = "section2"
+path = "/MediaContainer/@size"
+label_path = "/MediaContainer/@librarySectionTitle"

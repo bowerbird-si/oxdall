@@ -1,0 +1,50 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "7aa898759f1d210aaa5edc8a184bfe5e1668b5bd"
+name = "SABnzbd"
+active_when = ["queue", "speed"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "queue"
+path = "api?output=json&mode=queue"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+check = { path = "queue" }
+
+[[test]]
+id = "test"
+path = "api?output=json&mode=queue"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+check = { path = "error", absent = true }
+
+[[pairs]]
+id = "queue"
+label = "Queue"
+step = "queue"
+path = "queue.mbleft"
+fallback = 0
+factor = 1000000
+format = "bytes"
+
+[[pairs]]
+id = "speed"
+label = "Speed"
+step = "queue"
+path = "queue.kbpersec"
+fallback = 0
+factor = 1000
+format = "rate_bytes"

@@ -26,7 +26,7 @@ homepage.workspace = true
 authors.workspace = true
 
 [features]
-default = []
+default = ["mysql"]
 mysql = ["sqlx/mysql", "sqlx/tls-rustls-ring-webpki"]
 
 [dependencies]
@@ -52,6 +52,7 @@ sha1 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["any", "sqlite", "runtime-tokio", "time", "migrate"] }
 subtle = "2"
 thiserror = "2"
+toml = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
 url = "2"
 

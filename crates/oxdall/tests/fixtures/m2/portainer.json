@@ -1,0 +1,183 @@
+{
+  "appid": "07b796b3a10eaa8b6f485ed2379187a39400b459",
+  "name": "Portainer",
+  "settings": {
+    "username": "fixture-user",
+    "password": "fixture-password"
+  },
+  "test": [
+    {
+      "path": "/api/auth",
+      "response": {
+        "jwt": "fixture-jwt"
+      },
+      "method": "POST",
+      "body": {
+        "username": "fixture-user",
+        "password": "fixture-password"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/auth",
+      "response": {
+        "jwt": "fixture-jwt"
+      },
+      "method": "POST",
+      "body": {
+        "username": "fixture-user",
+        "password": "fixture-password"
+      }
+    },
+    {
+      "path": "/api/endpoints",
+      "response": [
+        {
+          "Snapshots": [
+            {
+              "RunningContainerCount": 3,
+              "StoppedContainerCount": 1
+            },
+            {
+              "RunningContainerCount": 999,
+              "StoppedContainerCount": 999
+            }
+          ]
+        },
+        {
+          "Snapshots": [
+            {
+              "RunningContainerCount": 2,
+              "StoppedContainerCount": 1
+            }
+          ]
+        }
+      ],
+      "query": {
+        "limit": "100",
+        "start": "0"
+      },
+      "headers": {
+        "authorization": "Bearer fixture-jwt"
+      }
+    }
+  ],
+  "labels": {
+    "Running": "5",
+    "Stopped": "2"
+  },
+  "status": "active",
+  "variants": [
+    {
+      "settings": {},
+      "poll": [
+        {
+          "path": "/api/auth",
+          "response": {
+            "jwt": "fixture-jwt"
+          },
+          "method": "POST",
+          "body": {
+            "username": "fixture-user",
+            "password": "fixture-password"
+          }
+        },
+        {
+          "path": "/api/endpoints",
+          "response": [],
+          "query": {
+            "limit": "100",
+            "start": "0"
+          },
+          "headers": {
+            "authorization": "Bearer fixture-jwt"
+          }
+        }
+      ],
+      "status": "inactive",
+      "labels": {
+        "Running": "0",
+        "Stopped": "0"
+      }
+    },
+    {
+      "settings": {
+        "api_key": "fixture-key"
+      },
+      "poll": [
+        {
+          "path": "/api/endpoints",
+          "response": [
+            {
+              "Snapshots": [
+                {
+                  "RunningContainerCount": 3,
+                  "StoppedContainerCount": 1
+                },
+                {
+                  "RunningContainerCount": 999,
+                  "StoppedContainerCount": 999
+                }
+              ]
+            },
+            {
+              "Snapshots": [
+                {
+                  "RunningContainerCount": 2,
+                  "StoppedContainerCount": 1
+                }
+              ]
+            }
+          ],
+          "query": {
+            "limit": "100",
+            "start": "0"
+          },
+          "headers": {
+            "x-api-key": "fixture-key"
+          }
+        }
+      ],
+      "status": "active",
+      "labels": {
+        "Running": "5",
+        "Stopped": "2"
+      },
+      "test": [
+        {
+          "path": "/api/endpoints",
+          "response": [
+            {
+              "Snapshots": [
+                {
+                  "RunningContainerCount": 3,
+                  "StoppedContainerCount": 1
+                },
+                {
+                  "RunningContainerCount": 999,
+                  "StoppedContainerCount": 999
+                }
+              ]
+            },
+            {
+              "Snapshots": [
+                {
+                  "RunningContainerCount": 2,
+                  "StoppedContainerCount": 1
+                }
+              ]
+            }
+          ],
+          "query": {
+            "limit": "100",
+            "start": "0"
+          },
+          "headers": {
+            "x-api-key": "fixture-key"
+          }
+        }
+      ]
+    }
+  ]
+}

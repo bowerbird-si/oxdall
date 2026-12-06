@@ -1,0 +1,100 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "b89920409bdce40e08ba1023480b0546061cd577"
+name = "Pihole"
+cookies = true
+active_on = ["v5", "v6"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key (v5) or app password (v6)"
+kind = "secret"
+
+[[fields]]
+key = "version"
+label = "Version"
+kind = "select"
+default = "5"
+options = [{ value = "5", label = "v5" }, { value = "6", label = "v6" }]
+
+[[fields]]
+key = "dataonly"
+label = "Data only"
+kind = "hidden"
+default = "1"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[login]
+id = "login"
+path = "api/auth"
+method = "post"
+when = { field = "version", op = "eq", value = "6" }
+body = { type = "json", fields = ["password=apikey"] }
+check = { path = "session.valid", equals = true }
+capture = { type = "json", path = "session.sid" }
+
+[[poll]]
+id = "v5"
+path = "api.php?summaryRaw"
+auth = [{ type = "query", name = "auth", field = "apikey", optional = true }]
+when = { field = "version", op = "eq", value = "5" }
+check = { path = "ads_blocked_today" }
+
+[[poll]]
+id = "v6"
+path = "api/stats/summary"
+when = { field = "version", op = "eq", value = "6" }
+body = { type = "json", fields = [], session = "sid" }
+check = { path = "queries.blocked" }
+
+[logout]
+id = "logout"
+path = "api/auth"
+method = "delete"
+response = "empty"
+when = { field = "version", op = "eq", value = "6" }
+body = { type = "json", fields = [], session = "sid" }
+
+[[pairs]]
+id = "blocked"
+label = "Queries Blocked"
+step = "v5"
+path = "ads_blocked_today"
+fallback = 0
+
+[[pairs]]
+id = "percent"
+label = "Percent Blocked"
+step = "v5"
+path = "ads_percentage_today"
+fallback = 0
+format = "percent"
+
+[[pairs]]
+id = "blocked"
+label = "Queries Blocked"
+step = "v6"
+path = "queries.blocked"
+fallback = 0
+
+[[pairs]]
+id = "percent"
+label = "Percent Blocked"
+step = "v6"
+path = "queries.percent_blocked"
+fallback = 0
+format = "percent"

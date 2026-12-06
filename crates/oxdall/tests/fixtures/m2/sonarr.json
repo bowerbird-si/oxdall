@@ -1,0 +1,45 @@
+{
+  "appid": "6e2a525ceb737f9ed8badcef5eb20d1502e39656",
+  "name": "Sonarr",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/v3/system/status",
+      "response": {},
+      "query": {
+        "apikey": "fixture-key",
+        "sortKey": "series.title"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v3/wanted/missing",
+      "response": {
+        "totalRecords": 4
+      },
+      "query": {
+        "apikey": "fixture-key",
+        "sortKey": "series.title"
+      }
+    },
+    {
+      "path": "/api/v3/queue",
+      "response": {
+        "totalRecords": 2
+      },
+      "query": {
+        "apikey": "fixture-key",
+        "sortKey": "series.title"
+      }
+    }
+  ],
+  "labels": {
+    "Missing": "4",
+    "Queue": "2"
+  },
+  "status": "inactive",
+  "variants": []
+}

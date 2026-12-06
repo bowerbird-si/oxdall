@@ -17,7 +17,7 @@ use crate::{
 use super::{
     Web, WebResult,
     auth::Access,
-    dashboard::{icon_url, target},
+    dashboard::{item_icon_url, target},
     internal,
 };
 
@@ -75,6 +75,9 @@ pub(super) async fn foundation(state: &Web, item: &Item) -> WebResult<Option<Fou
     let Some(appid) = item.appid.as_deref() else {
         return Ok(None);
     };
+    if let Some(app) = state.apps.get(appid) {
+        return Ok(Foundation::for_item(item, Some(&app.name)));
+    }
     let app = state.db.application(appid).await.map_err(internal)?;
     Ok(Foundation::for_item(
         item,
@@ -118,7 +121,7 @@ async fn items(State(state): State<Web>, Extension(access): Extension<Access>) -
         let link = crate::media::fetch::http_url(&item.url)
             .map(|url| url.to_string())
             .unwrap_or_default();
-        result.push(json!({"id":item.id,"title":item.title,"url":link,"colour":item.colour,"icon":icon_url(&state, item.icon.as_deref(), "icons"),"tags":names}));
+        result.push(json!({"id":item.id,"title":item.title,"url":link,"colour":item.colour,"icon":item_icon_url(&state, item),"tags":names}));
     }
     let enabled = state
         .db

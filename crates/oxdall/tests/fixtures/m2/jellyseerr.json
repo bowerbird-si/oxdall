@@ -1,0 +1,106 @@
+{
+  "appid": "0628c8d1a4868d6e6b994ae43a091f4e142ce642",
+  "name": "Jellyseerr",
+  "settings": {
+    "apikey": "fixture-key",
+    "requests": "pending",
+    "issues": "open"
+  },
+  "test": [
+    {
+      "path": "/api/v1/auth/me",
+      "response": {},
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v1/request/count",
+      "response": {
+        "pending": 0,
+        "available": 4
+      },
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    },
+    {
+      "path": "/api/v1/issue/count",
+      "response": {
+        "open": 6
+      },
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "Requests": "0",
+    "Issues": "6"
+  },
+  "status": "inactive",
+  "variants": [
+    {
+      "settings": {},
+      "poll": [
+        {
+          "path": "/api/v1/request/count",
+          "response": {
+            "pending": 2,
+            "available": 4
+          },
+          "headers": {
+            "x-api-key": "fixture-key"
+          }
+        },
+        {
+          "path": "/api/v1/issue/count",
+          "response": {
+            "open": 6
+          },
+          "headers": {
+            "x-api-key": "fixture-key"
+          }
+        }
+      ],
+      "status": "active",
+      "labels": {
+        "Requests": "2",
+        "Issues": "6"
+      }
+    },
+    {
+      "settings": {
+        "requests": "available"
+      },
+      "poll": [
+        {
+          "path": "/api/v1/request/count",
+          "response": {
+            "pending": 0,
+            "available": 4
+          },
+          "headers": {
+            "x-api-key": "fixture-key"
+          }
+        },
+        {
+          "path": "/api/v1/issue/count",
+          "response": {
+            "open": 6
+          },
+          "headers": {
+            "x-api-key": "fixture-key"
+          }
+        }
+      ],
+      "status": "inactive",
+      "labels": {
+        "Requests": "4",
+        "Issues": "6"
+      }
+    }
+  ]
+}

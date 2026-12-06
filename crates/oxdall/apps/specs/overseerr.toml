@@ -1,0 +1,43 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "989fb18945a331b430fc284edfe6451aa760f8e6"
+name = "Overseerr"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "requests"
+path = "api/v1/request/count"
+auth = [{ type = "header", name = "X-Api-Key", field = "apikey" }]
+
+[[test]]
+id = "test"
+path = "api/v1/auth/me"
+auth = [{ type = "header", name = "X-Api-Key", field = "apikey" }]
+
+[[pairs]]
+id = "pending"
+label = "Pending"
+step = "requests"
+path = "pending"
+fallback = 0
+
+[[pairs]]
+id = "processing"
+label = "Processing"
+step = "requests"
+path = "processing"
+fallback = 0

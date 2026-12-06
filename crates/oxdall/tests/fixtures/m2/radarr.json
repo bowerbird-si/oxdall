@@ -1,0 +1,54 @@
+{
+  "appid": "8a5cd39a1a5dff323d63bbe45fffe0c9c03bd2e7",
+  "name": "Radarr",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/v3/system/status",
+      "response": {},
+      "query": {
+        "apikey": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v3/movie",
+      "response": [
+        {
+          "monitored": true,
+          "isAvailable": true,
+          "hasFile": false
+        },
+        {
+          "monitored": false,
+          "isAvailable": true,
+          "hasFile": false
+        }
+      ],
+      "query": {
+        "apikey": "fixture-key"
+      }
+    },
+    {
+      "path": "/api/v3/queue",
+      "response": {
+        "records": [
+          {},
+          {}
+        ]
+      },
+      "query": {
+        "apikey": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "Missing": "1",
+    "Queue": "2"
+  },
+  "status": "inactive",
+  "variants": []
+}

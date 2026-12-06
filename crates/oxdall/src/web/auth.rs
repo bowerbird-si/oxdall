@@ -188,6 +188,8 @@ async fn authorize(state: Web, mut request: Request, next: Next) -> WebResult<Re
             || matches!(path, "/" | "/search/items" | "/background/geometric.svg")
             || path.starts_with("/get_stats/")
             || path.starts_with("/storage/")
+            || path.starts_with("/app-icons/")
+            || path.starts_with("/item-icons/")
             || path.strip_prefix("/tag/").is_some_and(|v| !v.contains('/')));
     let peer = request
         .extensions()

@@ -1,0 +1,67 @@
+{
+  "appid": "140902edbcc424c09736af28ab2de604c3bde936",
+  "name": "AdGuardHome",
+  "settings": {
+    "username": "fixture-user",
+    "password": "fixture-password"
+  },
+  "test": [
+    {
+      "path": "/control/stats",
+      "response": {
+        "dns_queries": [
+          3,
+          52
+        ]
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ="
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/control/stats",
+      "response": {
+        "dns_queries": [
+          3,
+          52
+        ],
+        "blocked_filtering": [
+          1,
+          4
+        ]
+      },
+      "headers": {
+        "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ="
+      }
+    }
+  ],
+  "labels": {
+    "Queries": "55",
+    "Blocked": "5"
+  },
+  "status": "inactive",
+  "variants": [
+    {
+      "settings": {},
+      "poll": [
+        {
+          "path": "/control/stats",
+          "response": {
+            "dns_queries": 55,
+            "blocked_filtering": 5
+          },
+          "headers": {
+            "authorization": "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQ="
+          }
+        }
+      ],
+      "status": "inactive",
+      "labels": {
+        "Queries": "55",
+        "Blocked": "5"
+      }
+    }
+  ]
+}

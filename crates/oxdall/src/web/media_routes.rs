@@ -28,6 +28,8 @@ pub(super) fn routes() -> Router<Web> {
         .route("/assets/{name}", get(asset))
         .route("/build/{name}", get(asset))
         .route("/storage/{bucket}/{*path}", get(storage))
+        .route("/app-icons/{appid}", get(catalog_icon))
+        .route("/item-icons/{id}", get(item_icon))
         .route("/background/geometric.svg", get(geometric))
         .route("/items/websitelookup/{*url}", get(lookup))
 }
@@ -110,6 +112,118 @@ async fn storage(
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map_err(|_| StatusCode::NOT_FOUND)?;
     Ok(image(mime, bytes))
+}
+
+pub(super) fn catalog_icon_url(state: &Web, id: &str) -> String {
+    let id: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect();
+    state.path(&format!("/app-icons/{}", id.replace('+', "%20")))
+}
+
+async fn item_icon(
+    State(state): State<Web>,
+    Extension(access): Extension<Access>,
+    Path(id): Path<i64>,
+) -> WebResult<Response> {
+    let item = state
+        .db
+        .item(id)
+        .await
+        .map_err(super::internal)?
+        .filter(|item| access.sees(item))
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if let Some(raw) = item.icon.as_deref() {
+        let path = raw
+            .strip_prefix("/storage/")
+            .or_else(|| raw.strip_prefix("storage/"))
+            .unwrap_or(raw);
+        let path = path
+            .strip_prefix("icons/")
+            .or_else(|| path.strip_prefix("supportedapps/"))
+            .unwrap_or(path);
+        if let Some(local) = local_icon(&state, path).await {
+            return Ok(local);
+        }
+    }
+    if let Some(appid) = item.appid.as_deref()
+        && let Ok(icon) = app_icon(&state, appid).await
+    {
+        return Ok(icon);
+    }
+    Ok(image(
+        "image/svg+xml",
+        crate::apps::catalog::monogram(&item.id.to_string(), &item.title),
+    ))
+}
+
+async fn catalog_icon(State(state): State<Web>, Path(id): Path<String>) -> WebResult<Response> {
+    app_icon(&state, &id).await
+}
+
+async fn local_icon(state: &Web, raw: &str) -> Option<Response> {
+    let dir = state.www();
+    let raw = raw.to_owned();
+    let (mime, bytes) = tokio::task::spawn_blocking(move || media::serve(&dir, Bucket::Icons, &raw))
+        .await
+        .ok()?
+        .ok()?;
+    Some(image(mime, bytes))
+}
+
+async fn app_icon(state: &Web, id: &str) -> WebResult<Response> {
+    if let Some(app) = state.apps.get(id) {
+        for name in [app.icon.clone(), format!("{}/{}", app.class, app.icon)] {
+            if let Some(local) = local_icon(state, &name).await {
+                return Ok(local);
+            }
+        }
+        if state.config.fetch_catalog_icons
+            && let Some(remote) = upstream_icon(state, &app.class, &app.icon).await
+        {
+            return Ok(remote);
+        }
+        return Ok(image(
+            "image/svg+xml",
+            crate::apps::catalog::monogram(id, &app.name),
+        ));
+    }
+    let app = state
+        .db
+        .application(id)
+        .await
+        .map_err(super::internal)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if let Some(raw) = app.icon.as_deref() {
+        let raw = raw
+            .trim_start_matches("/storage/")
+            .trim_start_matches("storage/")
+            .trim_start_matches("icons/")
+            .trim_start_matches("supportedapps/");
+        if let Some(local) = local_icon(state, raw).await {
+            return Ok(local);
+        }
+    }
+    Ok(image(
+        "image/svg+xml",
+        crate::apps::catalog::monogram(id, &app.name),
+    ))
+}
+
+async fn upstream_icon(state: &Web, class: &str, icon: &str) -> Option<Response> {
+    let _permit = state.outbound.try_acquire().ok()?;
+    let mut url = state.config.app_source.clone();
+    url.path_segments_mut()
+        .ok()?
+        .pop_if_empty()
+        .push(class)
+        .push(icon);
+    let bytes = SafeUrlFetcher {
+        allow_internal: false,
+    }
+    .fetch(url.as_str(), media::MAX_IMAGE)
+    .await
+    .ok()?;
+    let (mime, bytes) = media::remote_image(bytes).ok()?;
+    Some(image(mime, bytes))
 }
 
 #[derive(Deserialize)]

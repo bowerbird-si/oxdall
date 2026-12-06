@@ -1,0 +1,34 @@
+{
+  "appid": "085f0b437f9bf9c98bb68b745c8dcf323a7e0499",
+  "name": "Bazarr",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/systemstatus",
+      "response": {},
+      "query": {
+        "apikey": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/badges",
+      "response": {
+        "movies": 4,
+        "episodes": 2
+      },
+      "query": {
+        "apikey": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "Movies": "4",
+    "Episodes": "2"
+  },
+  "status": "inactive",
+  "variants": []
+}

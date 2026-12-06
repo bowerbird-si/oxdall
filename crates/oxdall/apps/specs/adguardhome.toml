@@ -1,0 +1,46 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "140902edbcc424c09736af28ab2de604c3bde936"
+name = "AdGuardHome"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[poll]]
+id = "stats"
+path = "control/stats"
+auth = [{ type = "basic", username = "username", password = "password" }]
+check = { path = "dns_queries" }
+
+[[pairs]]
+id = "queries"
+label = "Queries"
+step = "stats"
+path = "dns_queries"
+fallback = 0
+reduce = "sum"
+
+[[pairs]]
+id = "blocked"
+label = "Blocked"
+step = "stats"
+path = "blocked_filtering"
+fallback = 0
+reduce = "sum"

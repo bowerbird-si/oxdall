@@ -283,6 +283,14 @@ struct Tile<'a> {
     restore: String,
 }
 
+pub(super) fn item_icon_url(state: &Web, item: &Item) -> String {
+    if item.kind == 0 {
+        state.path(&format!("/item-icons/{}", item.id))
+    } else {
+        icon_url(state, item.icon.as_deref(), "icons")
+    }
+}
+
 fn tile<'a>(state: &Web, access: &Access, item: &'a Item) -> Tile<'a> {
     let kind = if item.kind == 0 { "items" } else { "tags" };
     let id = item.id;
@@ -305,12 +313,16 @@ fn tile<'a>(state: &Web, access: &Access, item: &'a Item) -> Tile<'a> {
         } else {
             String::new()
         },
-        icon: icon_url(state, item.icon.as_deref(), "icons"),
+        icon: item_icon_url(state, item),
         colour: colour(item.colour.as_deref()),
         contrast: contrast(item.colour.as_deref().unwrap_or_default()),
         description: item.appdescription.as_deref().unwrap_or_default(),
         is_tag: item.kind == 1,
-        live: item.kind == 0 && item.appid.as_deref() == Some(crate::apps::QBITTORRENT),
+        live: item.kind == 0
+            && item
+                .appid
+                .as_deref()
+                .is_some_and(|id| state.specs.by_id(id).is_some()),
         pin: if edit && id != 0 {
             state.path(&format!("/items/pintoggle/{id}"))
         } else {
@@ -548,19 +560,29 @@ async fn form(state: &Web, access: &Access, kind: i64, item: Option<&Item>) -> W
     };
     let tags = state.db.visible_items(access.profile).await.map_err(internal)?.into_iter().filter(|t| t.kind == 1 && access.sees(t))
         .map(|tag| json!({"id":tag.id,"name":if tag.id==0 {"Dashboard"} else {&tag.title},"selected":tag_ids.contains(&tag.id)})).collect::<Vec<_>>();
-    let applications: Vec<(String, String)> =
-        sqlx::query_as("SELECT appid, name FROM applications ORDER BY name")
-            .fetch_all(&state.db.pool)
-            .await
-            .map_err(ERR)?;
     let selected = item.and_then(|i| i.appid.as_deref()).unwrap_or_default();
-    let mut applications = applications
-        .into_iter()
-        .map(|(id, name)| json!({"selected":id==selected,"id":id,"name":name}))
-        .collect::<Vec<_>>();
-    if !applications.iter().any(|a| a["id"] == crate::apps::QBITTORRENT) {
-        applications.push(json!({"id":crate::apps::QBITTORRENT,"name":"qBittorrent","selected":selected==crate::apps::QBITTORRENT}));
-    }
+    let applications = if kind == 0 {
+        super::apps_routes::catalog(state)
+            .await?
+            .into_iter()
+            .map(|app| json!({"selected":app["appid"] == selected,"id":app["appid"],"name":app["name"]}))
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let unported = state.specs.by_id(selected).is_none()
+        && if let Some(app) = state.apps.get(selected) {
+            app.enhanced
+        } else if selected.is_empty() {
+            false
+        } else {
+            state
+                .db
+                .application(selected)
+                .await
+                .map_err(internal)?
+                .is_some_and(|app| app.enhanced)
+        };
     let title = match (kind, item.is_some()) {
         (0, false) => "Add item",
         (0, true) => "Edit item",
@@ -569,9 +591,9 @@ async fn form(state: &Web, access: &Access, kind: i64, item: Option<&Item>) -> W
     };
     views::render(state,access,&view,title,&json!({
         "action":if let Some(item) = item {state.path(&format!("/{group}/{}",item.id))} else {state.path(&format!("/{group}"))},
-        "item_id":item.map(|i| i.id),"editing":item.is_some(),"title_value":item.map(|v|v.title.as_str()),"url":item.map(|v|v.url.as_str()),
+        "item_id":item.map(|i| i.id),"unported":unported,"editing":item.is_some(),"title_value":item.map(|v|v.title.as_str()),"url":item.map(|v|v.url.as_str()),
         "colour":item.and_then(|v|v.colour.as_deref()),"icon":item.and_then(|v|v.icon.as_deref()),
-        "icon_url":icon_url(state,item.and_then(|v|v.icon.as_deref()),"icons"),"appdescription":item.and_then(|v|v.appdescription.as_deref()),
+        "icon_url":item.map(|i|item_icon_url(state,i)),"appdescription":item.and_then(|v|v.appdescription.as_deref()),
         "pinned":item.is_none_or(|v|v.pinned),"tags":tags,"applications":applications,
         "preview":item.map(|i| tile(state,access,i))
     })).await
@@ -649,6 +671,8 @@ async fn write_item(state: &Web, access: &Access, id: Option<i64>, request: Requ
         .filter(|s| !matches!(*s, "" | "null"));
     let class = if old.is_some_and(|i| i.appid.as_deref() == appid) {
         old.and_then(|i| i.class.clone())
+    } else if let Some(app) = appid.and_then(|id| state.apps.get(id)) {
+        Some(app.class.clone())
     } else if let Some(id) = appid {
         state
             .db
@@ -659,7 +683,12 @@ async fn write_item(state: &Web, access: &Access, id: Option<i64>, request: Requ
     } else {
         None
     };
-    let config = config_input(&input, old.and_then(|i| i.description.as_deref()))?;
+    let config = if let Some(spec) = appid.and_then(|id| state.specs.by_id(id)) {
+        config_input(&input, old, spec, &url)?
+    } else {
+        // Unported enhanced settings are opaque, including on launcher edits.
+        None
+    };
     let write = ItemWrite {
         title: &title,
         url: &url,
@@ -698,41 +727,51 @@ async fn write_item(state: &Web, access: &Access, id: Option<i64>, request: Requ
     Ok(Redirect::to(&state.path(&format!("/{}", group(kind)))))
 }
 
-fn config_input(input: &Fields, old: Option<&str>) -> WebResult<Option<String>> {
+fn config_input(
+    input: &Fields,
+    old: Option<&Item>,
+    spec: &crate::apps::spec::AppSpec,
+    url: &str,
+) -> WebResult<Option<String>> {
+    use crate::apps::spec::{Config, FieldType};
     let mut changes = if let Some(config) = input.get("config") {
-        serde_json::from_str::<BTreeMap<String, Value>>(config).map_err(|_| StatusCode::BAD_REQUEST)?
+        serde_json::from_str::<Config>(config).map_err(|_| StatusCode::BAD_REQUEST)?
     } else {
-        BTreeMap::new()
+        Config::new()
     };
-    for key in ["enabled", "dataonly", "username", "password", "override_url"] {
-        if let Some(value) = input.get(&format!("config[{key}]")) {
-            changes.insert(
-                key.to_owned(),
-                if matches!(key, "enabled" | "dataonly") {
-                    json!(truth(value))
-                } else {
-                    json!(value)
-                },
-            );
+    for field in &spec.fields {
+        let key = format!("config[{}]", field.key);
+        if field.kind == FieldType::MultiSelect {
+            let values = input.all(&key).filter(|v| !v.is_empty()).collect::<Vec<_>>();
+            if input.all(&key).next().is_some() {
+                changes.insert(field.key.clone(), json!(values));
+            }
+        } else if let Some(value) = input.get(&key) {
+            changes.insert(field.key.clone(), json!(value));
         }
     }
-    if changes.is_empty() {
-        return Ok(None);
-    }
-    if changes
-        .get("password")
-        .is_some_and(|v| v.is_null() || v.as_str() == Some(""))
-    {
-        changes.remove("password");
-    }
-    if changes.is_empty() {
-        return Ok(None);
-    }
-    let mut prior = old
-        .and_then(|v| serde_json::from_str::<BTreeMap<String, Value>>(v).ok())
+    let changes = super::apps_routes::validated_config(spec, &changes)?;
+    let same = old.filter(|i| i.appid.as_deref() == Some(&spec.appid));
+    let mut prior = same
+        .and_then(|i| i.description.as_deref())
+        .and_then(|v| serde_json::from_str::<Config>(v).ok())
         .unwrap_or_default();
+    let old_base = same.and_then(|i| spec.base(&prior, &i.url));
+    let reuses_secret = spec.fields.iter().any(|field| {
+        field.kind == FieldType::Secret
+            && !changes.contains_key(&field.key)
+            && prior
+                .get(&field.key)
+                .and_then(Value::as_str)
+                .is_some_and(|v| !v.is_empty())
+    });
+    let changed = !changes.is_empty();
     prior.extend(changes);
-    Ok(Some(json!(prior).to_string()))
+    if reuses_secret && spec.base(&prior, url).map(|base| base.origin()) != old_base.map(|base| base.origin())
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok((changed || (old.is_some() && same.is_none())).then(|| Value::Object(prior).to_string()))
 }
 
 async fn validate_tags<'a>(

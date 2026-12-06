@@ -1,0 +1,123 @@
+{
+  "appid": "b89920409bdce40e08ba1023480b0546061cd577",
+  "name": "Pihole",
+  "settings": {
+    "apikey": "fixture-key",
+    "version": "5"
+  },
+  "test": [
+    {
+      "path": "/api.php",
+      "response": {
+        "ads_blocked_today": 12,
+        "ads_percentage_today": 2.3
+      },
+      "query": {
+        "auth": "fixture-key",
+        "summaryRaw": ""
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api.php",
+      "response": {
+        "ads_blocked_today": 12,
+        "ads_percentage_today": 2.3
+      },
+      "query": {
+        "auth": "fixture-key",
+        "summaryRaw": ""
+      }
+    }
+  ],
+  "labels": {
+    "Queries Blocked": "12",
+    "Percent Blocked": "2.3%"
+  },
+  "status": "active",
+  "variants": [
+    {
+      "settings": {
+        "version": 6
+      },
+      "poll": [
+        {
+          "path": "/api/auth",
+          "response": {
+            "session": {
+              "sid": "fixture-sid",
+              "valid": true
+            }
+          },
+          "method": "POST",
+          "body": {
+            "password": "fixture-key"
+          }
+        },
+        {
+          "path": "/api/stats/summary",
+          "response": {
+            "queries": {
+              "blocked": 15,
+              "percent_blocked": 2.5
+            }
+          },
+          "body": {
+            "sid": "fixture-sid"
+          }
+        },
+        {
+          "path": "/api/auth",
+          "response": "",
+          "method": "DELETE",
+          "body": {
+            "sid": "fixture-sid"
+          },
+          "status": 204
+        }
+      ],
+      "status": "active",
+      "labels": {
+        "Queries Blocked": "15",
+        "Percent Blocked": "2.5%"
+      },
+      "test": [
+        {
+          "path": "/api/auth",
+          "response": {
+            "session": {
+              "sid": "fixture-sid",
+              "valid": true
+            }
+          },
+          "method": "POST",
+          "body": {
+            "password": "fixture-key"
+          }
+        },
+        {
+          "path": "/api/stats/summary",
+          "response": {
+            "queries": {
+              "blocked": 15,
+              "percent_blocked": 2.5
+            }
+          },
+          "body": {
+            "sid": "fixture-sid"
+          }
+        },
+        {
+          "path": "/api/auth",
+          "response": "",
+          "method": "DELETE",
+          "body": {
+            "sid": "fixture-sid"
+          },
+          "status": 204
+        }
+      ]
+    }
+  ]
+}

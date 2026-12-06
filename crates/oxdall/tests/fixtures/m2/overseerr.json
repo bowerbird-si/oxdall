@@ -1,0 +1,34 @@
+{
+  "appid": "989fb18945a331b430fc284edfe6451aa760f8e6",
+  "name": "Overseerr",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/v1/auth/me",
+      "response": {},
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v1/request/count",
+      "response": {
+        "pending": 4,
+        "processing": 3
+      },
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "Pending": "4",
+    "Processing": "3"
+  },
+  "status": "inactive",
+  "variants": []
+}

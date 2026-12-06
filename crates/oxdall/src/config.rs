@@ -65,6 +65,8 @@ pub struct Config {
     pub force_https: bool,
     /// Application catalog/asset base URL.
     pub app_source: Url,
+    /// Whether missing catalog icons may be retrieved from the configured app source.
+    pub fetch_catalog_icons: bool,
     /// Whether trusted connector operators can also use loopback destinations.
     pub allow_internal_requests: bool,
     /// Exact hostnames or authorities allowed to forward identity.
@@ -245,6 +247,7 @@ impl Config {
             app_url: url("APP_URL", "http://localhost")?,
             force_https: boolean("FORCE_HTTPS")?,
             app_source: url("APP_SOURCE", "https://appslist.heimdall.site/")?,
+            fetch_catalog_icons: boolean("OXDALL_FETCH_CATALOG_ICONS")?,
             allow_internal_requests: boolean("ALLOW_INTERNAL_REQUESTS")?,
             trusted_hosts: list("TRUSTED_HOSTS"),
             trusted_proxies: list("TRUSTED_PROXIES"),

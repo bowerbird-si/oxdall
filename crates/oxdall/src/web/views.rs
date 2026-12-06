@@ -14,12 +14,11 @@ mod registry {
 }
 
 pub(super) fn environment(catalog: Catalog) -> Environment<MemoryLoader> {
-    let loader = registry::TEMPLATES.iter().fold(
-        MemoryLoader::new()
-            .view("config", include_str!("qbittorrent-config.blade.html"))
-            .view("stats", include_str!("qbittorrent-stats.blade.html")),
-        |loader, &(name, source)| loader.view(name, source),
-    );
+    let loader = registry::TEMPLATES
+        .iter()
+        .fold(MemoryLoader::new(), |loader, &(name, source)| {
+            loader.view(name, source)
+        });
     Environment::builder(loader).translator(catalog).build()
 }
 
@@ -114,6 +113,7 @@ fn defaults() -> serde_json::Map<String, serde_json::Value> {
         "action",
         "clear",
         "item_id",
+        "title",
         "title_value",
         "url",
         "colour",
@@ -138,6 +138,7 @@ fn defaults() -> serde_json::Map<String, serde_json::Value> {
         "is_items",
         "trash",
         "editing",
+        "unported",
         "pinned",
         "public_front",
         "checkbox",
@@ -156,6 +157,8 @@ fn defaults() -> serde_json::Map<String, serde_json::Value> {
         "profiles",
         "tags",
         "applications",
+        "fields",
+        "pairs",
         "apps",
         "categories",
         "all_apps",
@@ -173,7 +176,7 @@ mod tests {
     #[test]
     fn embedded_views_render_under_root_and_subpath() {
         let env = environment(Catalog::embedded().unwrap());
-        assert_eq!(registry::TEMPLATES.len(), 39);
+        assert_eq!(registry::TEMPLATES.len(), 40);
         for base in ["", "/heimdall"] {
             let item = json!({"title":"<tile>","id":9,"name":"<user>","label":"app.dashboard","username":"<user>",
                 "edit":format!("{base}/items/9/edit"),"link":format!("{base}/items"),"selected":true,

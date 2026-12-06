@@ -1,0 +1,119 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "3e0a7f109bd760b9474c78cb652e8c3e82669226"
+name = "Jellyfin"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "password"
+label = "API key"
+kind = "secret"
+
+[[fields]]
+key = "availablestats"
+label = "Visible stats"
+kind = "multi_select"
+options = [{ value = "MovieCount", label = "Movies" }, { value = "SeriesCount", label = "Series" }, { value = "EpisodeCount", label = "Episodes" }, { value = "ArtistCount", label = "Artists" }, { value = "ProgramCount", label = "Programs" }, { value = "TrailerCount", label = "Trailers" }, { value = "SongCount", label = "Songs" }, { value = "AlbumCount", label = "Albums" }, { value = "MusicVideoCount", label = "Music videos" }, { value = "BoxSetCount", label = "Box sets" }, { value = "BookCount", label = "Books" }, { value = "ItemCount", label = "Items" }]
+
+[[poll]]
+id = "counts"
+path = "Items/Counts"
+auth = [{ type = "header", name = "Authorization", field = "password", prefix = "MediaBrowser Token=\"", suffix = "\", Client=\"Heimdall\"", encode = true }]
+
+[[test]]
+id = "test"
+path = "System/Info"
+auth = [{ type = "header", name = "Authorization", field = "password", prefix = "MediaBrowser Token=\"", suffix = "\", Client=\"Heimdall\"", encode = true }]
+
+[[pairs]]
+id = "MovieCount"
+label = "Movies"
+step = "counts"
+path = "MovieCount"
+when = { field = "availablestats", op = "contains", value = "MovieCount" }
+
+[[pairs]]
+id = "SeriesCount"
+label = "Series"
+step = "counts"
+path = "SeriesCount"
+when = { field = "availablestats", op = "contains", value = "SeriesCount" }
+
+[[pairs]]
+id = "EpisodeCount"
+label = "Episodes"
+step = "counts"
+path = "EpisodeCount"
+when = { field = "availablestats", op = "contains", value = "EpisodeCount" }
+
+[[pairs]]
+id = "ArtistCount"
+label = "Artists"
+step = "counts"
+path = "ArtistCount"
+when = { field = "availablestats", op = "contains", value = "ArtistCount" }
+
+[[pairs]]
+id = "ProgramCount"
+label = "Programs"
+step = "counts"
+path = "ProgramCount"
+when = { field = "availablestats", op = "contains", value = "ProgramCount" }
+
+[[pairs]]
+id = "TrailerCount"
+label = "Trailers"
+step = "counts"
+path = "TrailerCount"
+when = { field = "availablestats", op = "contains", value = "TrailerCount" }
+
+[[pairs]]
+id = "SongCount"
+label = "Songs"
+step = "counts"
+path = "SongCount"
+when = { field = "availablestats", op = "contains", value = "SongCount" }
+
+[[pairs]]
+id = "AlbumCount"
+label = "Albums"
+step = "counts"
+path = "AlbumCount"
+when = { field = "availablestats", op = "contains", value = "AlbumCount" }
+
+[[pairs]]
+id = "MusicVideoCount"
+label = "Music videos"
+step = "counts"
+path = "MusicVideoCount"
+when = { field = "availablestats", op = "contains", value = "MusicVideoCount" }
+
+[[pairs]]
+id = "BoxSetCount"
+label = "Box sets"
+step = "counts"
+path = "BoxSetCount"
+when = { field = "availablestats", op = "contains", value = "BoxSetCount" }
+
+[[pairs]]
+id = "BookCount"
+label = "Books"
+step = "counts"
+path = "BookCount"
+when = { field = "availablestats", op = "contains", value = "BookCount" }
+
+[[pairs]]
+id = "ItemCount"
+label = "Items"
+step = "counts"
+path = "ItemCount"
+when = { field = "availablestats", op = "contains", value = "ItemCount" }

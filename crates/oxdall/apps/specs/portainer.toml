@@ -1,0 +1,103 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "07b796b3a10eaa8b6f485ed2379187a39400b459"
+name = "Portainer"
+active_when = ["running", "stopped"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[fields]]
+key = "api_key"
+label = "API access token (optional)"
+kind = "secret"
+
+[[fields]]
+key = "dataonly"
+label = "Data only"
+kind = "hidden"
+default = "1"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[login]
+id = "login"
+path = "api/auth"
+method = "post"
+when = { field = "api_key", op = "absent" }
+body = { type = "json", fields = ["username", "password"] }
+capture = { type = "json", path = "jwt" }
+
+[[poll]]
+id = "endpoints"
+path = "api/endpoints?limit=100&start=0"
+auth = [{ type = "bearer", token = "session" }]
+when = { field = "api_key", op = "absent" }
+
+[[poll]]
+id = "pat_endpoints"
+path = "api/endpoints?limit=100&start=0"
+auth = [{ type = "header", name = "X-API-Key", field = "api_key" }]
+when = { field = "api_key", op = "present" }
+
+[[test]]
+id = "pat_endpoints"
+path = "api/endpoints?limit=100&start=0"
+auth = [{ type = "header", name = "X-API-Key", field = "api_key" }]
+when = { field = "api_key", op = "present" }
+
+[[pairs]]
+id = "running"
+label = "Running"
+step = "endpoints"
+path = "$"
+fallback = 0
+reduce = "first_snapshot_sum"
+sum_path = "RunningContainerCount"
+
+[[pairs]]
+id = "stopped"
+label = "Stopped"
+step = "endpoints"
+path = "$"
+fallback = 0
+reduce = "first_snapshot_sum"
+sum_path = "StoppedContainerCount"
+
+[[pairs]]
+id = "running"
+label = "Running"
+step = "pat_endpoints"
+path = "$"
+fallback = 0
+reduce = "first_snapshot_sum"
+sum_path = "RunningContainerCount"
+
+[[pairs]]
+id = "stopped"
+label = "Stopped"
+step = "pat_endpoints"
+path = "$"
+fallback = 0
+reduce = "first_snapshot_sum"
+sum_path = "StoppedContainerCount"

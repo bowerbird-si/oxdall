@@ -1,22 +1,21 @@
 //! Axum routes for the Heimdall tile editor, live stats, and Oxdall health.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    body::Bytes,
-    extract::{DefaultBodyLimit, Extension, Path, Request, State},
+    extract::{DefaultBodyLimit, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Response},
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use oxblade::{engine::Environment, loader::MemoryLoader, translate::Translator};
-use serde::Deserialize;
+use oxblade::{engine::Environment, loader::MemoryLoader};
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
+mod apps_routes;
 mod auth;
 mod dashboard;
 mod exchange;
@@ -25,11 +24,9 @@ mod search_routes;
 mod session;
 mod views;
 
-use auth::Access;
-
 use crate::{
     Result,
-    apps::{self, Credentials, QBITTORRENT},
+    apps::{catalog, spec},
     config::Config,
     data::{Item, OxdallDb},
     i18n::Catalog,
@@ -40,7 +37,8 @@ use crate::{
 struct Web {
     config: Arc<Config>,
     db: OxdallDb,
-    catalog: Catalog,
+    apps: Arc<catalog::Catalog>,
+    specs: Arc<spec::Specs>,
     views: Arc<Environment<MemoryLoader>>,
     policy: NginxAccessPolicy,
     passwords: Arc<Semaphore>,
@@ -64,12 +62,17 @@ struct Web {
 pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
     let policy = nginx_gate::inspect(&config.config_dir, config.allow_unmanaged_nginx)?;
     let catalog = Catalog::embedded()?;
-    let views = views::environment(catalog.clone());
+    let views = views::environment(catalog);
     let sessions = Arc::new(session::Sessions::new(&config)?);
+    let apps = catalog::Catalog::load().map_err(|_| crate::OxdallError::InvalidConfig {
+        key: "embedded app catalog".into(),
+    })?;
+    let specs = spec::Specs::load(&apps)?;
     let state = Web {
         config: Arc::new(config),
         db,
-        catalog,
+        apps: Arc::new(apps),
+        specs: Arc::new(specs),
         views: Arc::new(views),
         policy,
         passwords: Arc::new(Semaphore::new(4)),
@@ -79,10 +82,7 @@ pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
     };
     let routes = Router::new()
         .route("/health", get(health))
-        .route("/appload", post(appload))
-        .route("/view/{name_view}", get(view))
-        .route("/test_config", post(test_config))
-        .route("/get_stats/{id}", get(stats))
+        .merge(apps_routes::routes())
         .route("/login", get(auth::login_page).post(auth::login))
         .route("/logout", post(auth::logout))
         .route("/userselect", get(auth::select_page))
@@ -193,261 +193,6 @@ fn internal(_: crate::OxdallError) -> StatusCode {
 async fn health(State(state): State<Web>) -> WebResult<Json<Value>> {
     let (items, users) = state.db.health_counts().await.map_err(internal)?;
     Ok(Json(json!({"status":"ok", "items":items, "users":users})))
-}
-
-#[derive(Deserialize)]
-struct AppLoad {
-    #[serde(alias = "appid")]
-    app: String,
-    #[serde(default)]
-    item_id: Option<Id>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Id {
-    Number(i64),
-    String(String),
-}
-
-impl Id {
-    fn value(self) -> WebResult<i64> {
-        match self {
-            Self::Number(id) => Ok(id),
-            Self::String(id) => id.parse().map_err(|_| StatusCode::BAD_REQUEST),
-        }
-    }
-}
-
-async fn appload(
-    State(state): State<Web>,
-    Extension(access): Extension<Access>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> WebResult<Json<Value>> {
-    let req: AppLoad = payload(&state, &headers, &body)?;
-    let mut app = if let Some(app) = state.db.application(&req.app).await.map_err(internal)? {
-        serde_json::to_value(app).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    } else if req.app == QBITTORRENT {
-        serde_json::from_str(include_str!("qbittorrent.json"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    } else {
-        return Err(StatusCode::NOT_FOUND);
-    };
-    let colour = if app["tile_background"] == "light" {
-        "#fafbfc"
-    } else {
-        "#161b1f"
-    };
-    app["colour"] = json!(colour);
-    if req.app == QBITTORRENT {
-        app["custom"] = json!("qBittorrent.config");
-        if let Some(id) = req.item_id
-            && let Some(item) = state.db.item(id.value()?).await.map_err(internal)?
-            && item.kind == 0
-            && item.appid.as_deref() == Some(QBITTORRENT)
-            && access.edits(&item)
-        {
-            app["appvalue"] = json!(item.description);
-        }
-    }
-    Ok(Json(app))
-}
-
-async fn view(
-    State(state): State<Web>,
-    Path(name): Path<String>,
-    headers: HeaderMap,
-) -> WebResult<Html<String>> {
-    if !matches!(name.as_str(), "qBittorrent" | "qBittorrent.config") {
-        return Err(StatusCode::NOT_FOUND);
-    }
-    let catalog = state.catalog.for_request(
-        headers
-            .get(header::ACCEPT_LANGUAGE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or(""),
-    );
-    let line = |key| catalog.get(key, &[], None);
-    let rendered = state
-        .views
-        .render_json(
-            "config",
-            &json!({
-                "appid": QBITTORRENT,
-                "override": line("app.apps.override"),
-                "username": line("app.apps.username"),
-                "password": line("app.apps.password"),
-                "test": "Test configuration",
-            }),
-        )
-        .map_err(|err| {
-            eprintln!("could not render the qBittorrent configuration fragment: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    Ok(Html(rendered))
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum TestRequest {
-    Nested { data: TestInput },
-    Flat(TestInput),
-}
-
-#[derive(Deserialize)]
-struct TestInput {
-    #[serde(alias = "type", alias = "app")]
-    appid: String,
-    #[serde(default, alias = "id")]
-    item_id: Option<Id>,
-    url: String,
-    username: Option<String>,
-    password: Option<String>,
-}
-
-async fn test_config(
-    State(state): State<Web>,
-    Extension(access): Extension<Access>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> WebResult<Json<Value>> {
-    let input = match payload(&state, &headers, &body)? {
-        TestRequest::Nested { data } | TestRequest::Flat(data) => data,
-    };
-    if input.appid != QBITTORRENT {
-        return Err(StatusCode::NOT_FOUND);
-    }
-    let url = apps::destination(&input.url).ok_or(StatusCode::BAD_REQUEST)?;
-    let item = match input.item_id {
-        Some(id) => {
-            let item = state
-                .db
-                .item(id.value()?)
-                .await
-                .map_err(internal)?
-                .ok_or(StatusCode::FORBIDDEN)?;
-            if item.kind != 0 || !access.edits(&item) || item.appid.as_deref() != Some(input.appid.as_str()) {
-                return Err(StatusCode::FORBIDDEN);
-            }
-            Some(item)
-        }
-        None => None,
-    };
-    let credentials = match input.password.filter(|value| !value.is_empty()) {
-        Some(password) => Credentials {
-            password,
-            username: input.username.ok_or(StatusCode::BAD_REQUEST)?,
-            override_url: None,
-        },
-        None => {
-            let (saved, stored_url) = item
-                .as_ref()
-                .and_then(Credentials::saved)
-                .ok_or(StatusCode::FORBIDDEN)?;
-            if url.origin() != stored_url.origin()
-                || input
-                    .username
-                    .as_deref()
-                    .is_some_and(|username| username != saved.username)
-            {
-                return Err(StatusCode::FORBIDDEN);
-            }
-            saved
-        }
-    };
-    let _permit = state
-        .outbound
-        .try_acquire()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    match apps::version(url, credentials, state.config.allow_internal_requests).await {
-        Ok(()) => Ok(Json(json!({"status": "ok"}))),
-        Err(apps::ConnectorError::Destination) => Err(StatusCode::FORBIDDEN),
-        Err(_) => Err(StatusCode::BAD_GATEWAY),
-    }
-}
-
-// JavaScript's legacy form encoding nests the connector input in data[...].
-fn payload<T: serde::de::DeserializeOwned>(_state: &Web, headers: &HeaderMap, body: &[u8]) -> WebResult<T> {
-    let content_type = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .map(str::trim)
-        .unwrap_or("");
-    match content_type {
-        "application/json" => serde_json::from_slice(body).map_err(|_| StatusCode::BAD_REQUEST),
-        "application/x-www-form-urlencoded" => {
-            let mut fields = BTreeMap::new();
-            let mut data = BTreeMap::new();
-            for (key, value) in url::form_urlencoded::parse(body) {
-                if key == "item_id" && value.is_empty() {
-                    continue;
-                }
-                let previous =
-                    if let Some(key) = key.strip_prefix("data[").and_then(|key| key.strip_suffix(']')) {
-                        if key == "id" && value.is_empty() {
-                            continue;
-                        }
-                        data.insert(key.to_owned(), json!(value))
-                    } else {
-                        fields.insert(key.into_owned(), json!(value))
-                    };
-                if previous.is_some() {
-                    return Err(StatusCode::BAD_REQUEST);
-                }
-            }
-            if !data.is_empty() && fields.insert("data".into(), json!(data)).is_some() {
-                return Err(StatusCode::BAD_REQUEST);
-            }
-            serde_json::from_value(json!(fields)).map_err(|_| StatusCode::BAD_REQUEST)
-        }
-        _ => Err(StatusCode::UNSUPPORTED_MEDIA_TYPE),
-    }
-}
-
-async fn stats(
-    State(state): State<Web>,
-    Path(id): Path<i64>,
-    Extension(access): Extension<Access>,
-) -> Json<Value> {
-    match stats_inner(state, id, access).await {
-        Some(stats) => Json(stats),
-        None => Json(json!({"status":"inactive", "html":""})),
-    }
-}
-
-async fn stats_inner(state: Web, id: i64, access: Access) -> Option<Value> {
-    let item = state.db.item(id).await.ok()??;
-    if item.kind != 0 || item.appid.as_deref() != Some(QBITTORRENT) || !access.sees(&item) {
-        return None;
-    }
-    let _permit = state.outbound.try_acquire().ok()?;
-    let (credentials, base) = Credentials::saved(&item)?;
-    let torrents = apps::torrents(base, credentials, state.config.allow_internal_requests)
-        .await
-        .ok()?;
-    let seeds = torrents.iter().filter(|torrent| torrent.progress == 1.0).count();
-    let leech = torrents.len() - seeds;
-    let (download, upload) = torrents.iter().fold((0_u64, 0_u64), |(down, up), torrent| {
-        (
-            down.saturating_add(torrent.dlspeed),
-            up.saturating_add(torrent.upspeed),
-        )
-    });
-    let html = state
-        .views
-        .render_json(
-            "stats",
-            &json!({
-                "leech_count": leech, "seed_count": seeds, "download_rate": download,
-                "upload_rate": upload, "title": item.title,
-            }),
-        )
-        .ok()?;
-    Some(
-        json!({"status": if leech == 0 { "inactive" } else { "active" }, "html": html, "counters":{"leech":leech,"seeds":seeds,"download":download,"upload":upload}}),
-    )
 }
 
 #[cfg(test)]

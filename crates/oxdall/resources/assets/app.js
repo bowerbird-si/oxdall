@@ -51,60 +51,80 @@ const editor = document.querySelector("#item-form");
 if (editor) {
   const app = editor.elements.appid;
   const config = editor.querySelector("#application-config");
-  const fields = [...config.querySelectorAll("input")];
-  const test = config.querySelector("#test_config");
+  const note = editor.querySelector("#unported-app");
+  const controls = () => [...config.querySelectorAll("[name]")];
+  const keyOf = field => field.name.slice(7, -1);
   let generation = 0;
+  let storedItem = false;
+  let loading = false;
   let dirty = false;
-  function refreshFields() {
-    fields.forEach(el => { el.disabled = config.hidden || !dirty; });
-  }
+
   async function loadApp() {
     const current = ++generation;
+    config.replaceChildren();
     config.hidden = true;
-    test.disabled = true;
+    storedItem = false;
     dirty = false;
-    refreshFields();
-    if (!app.value) return;
+    loading = !!app.value;
+    if (!app.value) { note.hidden = true; return; }
     try {
       const response = await postJson(`${base}/appload`, { app: app.value, item_id: editor.dataset.id || null });
       if (!response.ok || current !== generation) return;
       const data = await response.json();
-      if (current !== generation || !data.custom) return;
+      if (current !== generation) return;
+      note.hidden = !data.enhanced || !!data.custom;
+      if (!data.custom) return;
+      const view = await request(`${base}/view/${encodeURIComponent(data.custom)}`);
+      if (!view.ok || current !== generation) return;
+      const fragment = await view.text();
+      if (current !== generation) return;
+      // This is the server's allowlisted, auto-escaped configuration partial.
+      config.innerHTML = fragment;
+      storedItem = Object.hasOwn(data, "appvalue");
       let saved = data.appvalue;
       if (typeof saved === "string") {
         try { saved = JSON.parse(saved); } catch { saved = null; }
       }
       if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
-      for (const field of fields) {
-        const key = field.name.slice(7, -1);
-        const value = saved[key];
-        if (field.type === "checkbox") field.checked = value === true || value === 1 || value === "1";
-        else field.value = field.type === "password" ? "" : (typeof value === "string" ? value : "");
+      for (const field of controls()) {
+        const value = saved[keyOf(field)];
+        if (field.type === "checkbox") {
+          field.checked = [true, 1, "1", "true", "on"].includes(value ?? field.value);
+        } else if (field.multiple) {
+          for (const option of field.options) option.selected = Array.isArray(value) && value.includes(option.value);
+        } else if (field.type !== "password") {
+          field.value = value == null ? field.dataset.default ?? field.value : String(value);
+        }
       }
       config.hidden = false;
-      fields.forEach(field => { field.disabled = false; });
-      test.disabled = false;
     } catch {
-      config.hidden = true;
-      refreshFields();
+      if (current === generation) config.hidden = true;
+    } finally {
+      if (current === generation) loading = false;
     }
   }
+
   app.addEventListener("change", loadApp);
   config.addEventListener("input", () => { dirty = true; });
   editor.addEventListener("formdata", ({formData}) => {
-    for (const field of fields) {
-      if (!dirty) formData.delete(field.name);
+    for (const field of controls()) {
+      if (!dirty || loading) formData.delete(field.name);
       else if (field.type === "checkbox") formData.set(field.name, field.checked ? "1" : "0");
+      else if (field.multiple && !field.selectedOptions.length) formData.set(field.name, "");
     }
   });
-  test.addEventListener("click", async () => {
+  config.addEventListener("click", async event => {
+    if (event.target.id !== "test_config") return;
     const status = config.querySelector("#config-result");
-    const entry = name => editor.elements[`config[${name}]`].value;
+    const values = Object.fromEntries(controls().map(field => [
+      keyOf(field),
+      field.multiple ? [...field.selectedOptions].map(option => option.value)
+        : field.type === "checkbox" ? field.checked : field.value,
+    ]));
     try {
       const response = await postJson(`${base}/test_config`, {
-        appid: app.value, item_id: editor.dataset.id || null,
-        url: entry("override_url") || editor.elements.url.value,
-        username: entry("username") || null, password: entry("password") || null,
+        ...values, appid: app.value, item_id: storedItem ? editor.dataset.id : null,
+        url: editor.elements.url.value,
       });
       status.textContent = response.ok ? "Connection successful." : "Connection failed.";
     } catch {
@@ -548,12 +568,22 @@ setInterval(async () => {
   try {
     const response = await request(`${base}/get_stats/${encodeURIComponent(tile.dataset.id)}`);
     if (!response.ok) throw new Error();
-    const { counters, status } = await response.json();
+    const { pairs, status } = await response.json();
     tile.replaceChildren();
-    if (counters) for (const [key,label] of [["leech","downloading"],["seeds","completed"],["download","B/s down"],["upload","B/s up"]]) {
-      const value = document.createElement("span");
-      value.textContent = `${counters[key]} ${label}`;
-      tile.append(value);
+    if (pairs?.length) {
+      const list = document.createElement("ul");
+      list.className = "livestats";
+      for (const pair of pairs) {
+        const row = document.createElement("li");
+        const label = document.createElement("span");
+        const value = document.createElement("strong");
+        label.className = "title";
+        label.textContent = pair.label;
+        value.textContent = pair.value;
+        row.append(label, " ", value);
+        list.append(row);
+      }
+      tile.append(list);
     }
     setTimeout(() => statsQueue.push(tile), status === "active" ? 5000 : 30000);
   } catch {

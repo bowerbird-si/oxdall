@@ -1,0 +1,102 @@
+{
+  "appid": "3ebd4dd8afe6308e392ccf09e3516eee99a1e8df",
+  "name": "qBittorrent",
+  "settings": {
+    "username": "fixture-user",
+    "password": "fixture-password"
+  },
+  "test": [
+    {
+      "path": "/api/v2/auth/login",
+      "response": "Ok.",
+      "method": "POST",
+      "body": {
+        "username": "fixture-user",
+        "password": "fixture-password"
+      },
+      "reply_headers": {
+        "set-cookie": "SID=fixture-cookie; HttpOnly; Path=/"
+      }
+    },
+    {
+      "path": "/api/v2/app/version",
+      "response": "v5",
+      "headers": {
+        "cookie": "SID=fixture-cookie"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v2/auth/login",
+      "response": "Ok.",
+      "method": "POST",
+      "body": {
+        "username": "fixture-user",
+        "password": "fixture-password"
+      },
+      "reply_headers": {
+        "set-cookie": "SID=fixture-cookie; HttpOnly; Path=/"
+      }
+    },
+    {
+      "path": "/api/v2/torrents/info",
+      "response": [
+        {
+          "progress": 0.2,
+          "dlspeed": 2000,
+          "upspeed": 120,
+          "name": "<script>alert(1)</script>"
+        }
+      ],
+      "headers": {
+        "cookie": "SID=fixture-cookie"
+      }
+    }
+  ],
+  "labels": {
+    "Downloading": "1",
+    "Seeding": "0",
+    "Download": "2.00 kB/s",
+    "Upload": "120 B/s"
+  },
+  "status": "active",
+  "variants": [
+    {
+      "settings": {},
+      "poll": [
+        {
+          "path": "/api/v2/auth/login",
+          "response": "Ok.",
+          "method": "POST",
+          "body": {
+            "username": "fixture-user",
+            "password": "fixture-password"
+          },
+          "reply_headers": {
+            "set-cookie": "SID=fixture-cookie; HttpOnly; Path=/"
+          }
+        },
+        {
+          "path": "/api/v2/torrents/info",
+          "response": [
+            {
+              "progress": 1,
+              "dlspeed": 2000,
+              "upspeed": 120,
+              "name": "<script>alert(1)</script>"
+            }
+          ],
+          "headers": {
+            "cookie": "SID=fixture-cookie"
+          }
+        }
+      ],
+      "status": "inactive",
+      "labels": {
+        "Downloading": "0",
+        "Seeding": "1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "appid": "3e0a7f109bd760b9474c78cb652e8c3e82669226",
+  "name": "Jellyfin",
+  "settings": {
+    "password": "fixture-key",
+    "availablestats": [
+      "MovieCount",
+      "SeriesCount"
+    ]
+  },
+  "test": [
+    {
+      "path": "/System/Info",
+      "response": {},
+      "headers": {
+        "authorization": "MediaBrowser Token=\"fixture-key\", Client=\"Heimdall\""
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/Items/Counts",
+      "response": {
+        "MovieCount": 12,
+        "SeriesCount": 4,
+        "ItemCount": 17
+      },
+      "headers": {
+        "authorization": "MediaBrowser Token=\"fixture-key\", Client=\"Heimdall\""
+      }
+    }
+  ],
+  "labels": {
+    "Movies": "12",
+    "Series": "4"
+  },
+  "status": "inactive",
+  "variants": []
+}

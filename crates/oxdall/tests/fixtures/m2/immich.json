@@ -1,0 +1,40 @@
+{
+  "appid": "101e12b916274de5d628fad717f09c5ca302b5c2",
+  "name": "Immich",
+  "settings": {
+    "api_key": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/server/statistics",
+      "response": {
+        "photos": 1200,
+        "videos": 26,
+        "usage": 2147483648
+      },
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/server/statistics",
+      "response": {
+        "photos": 1200,
+        "videos": 26,
+        "usage": 2147483648
+      },
+      "headers": {
+        "x-api-key": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "Pics": "1.2k",
+    "Vids": "26",
+    "Usage": "2.00GiB"
+  },
+  "status": "active",
+  "variants": []
+}

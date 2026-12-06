@@ -1,0 +1,88 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "3ebd4dd8afe6308e392ccf09e3516eee99a1e8df"
+name = "qBittorrent"
+cookies = true
+active_when = ["leech"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[fields]]
+key = "dataonly"
+label = "Data only"
+kind = "hidden"
+default = "1"
+
+[login]
+id = "login"
+path = "api/v2/auth/login"
+method = "post"
+response = "text"
+body = { type = "form", fields = ["username", "password"], origin_headers = true }
+check = { path = "", equals = "Ok." }
+
+[[poll]]
+id = "torrents"
+path = "api/v2/torrents/info"
+
+[[test]]
+id = "test"
+path = "api/v2/app/version"
+response = "text"
+check = { path = "" }
+
+[[pairs]]
+id = "download"
+label = "Download"
+step = "torrents"
+path = "$"
+fallback = 0
+reduce = "sum"
+sum_path = "dlspeed"
+format = "rate_bytes"
+
+[[pairs]]
+id = "upload"
+label = "Upload"
+step = "torrents"
+path = "$"
+fallback = 0
+reduce = "sum"
+sum_path = "upspeed"
+format = "rate_bytes"
+
+[[pairs]]
+id = "seeds"
+label = "Seeding"
+step = "torrents"
+path = "$"
+fallback = 0
+reduce = "count"
+filters = [{ path = "progress", op = "filter_eq", value = 1 }]
+
+[[pairs]]
+id = "leech"
+label = "Downloading"
+step = "torrents"
+path = "$"
+fallback = 0
+reduce = "count"
+filters = [{ path = "progress", op = "filter_ne", value = 1 }]

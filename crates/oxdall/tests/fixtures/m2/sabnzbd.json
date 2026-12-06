@@ -1,0 +1,70 @@
+{
+  "appid": "7aa898759f1d210aaa5edc8a184bfe5e1668b5bd",
+  "name": "SABnzbd",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api",
+      "response": {
+        "queue": {
+          "mbleft": 34,
+          "kbpersec": 12
+        }
+      },
+      "query": {
+        "apikey": "fixture-key",
+        "output": "json",
+        "mode": "queue"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api",
+      "response": {
+        "queue": {
+          "mbleft": 34,
+          "kbpersec": 12
+        }
+      },
+      "query": {
+        "apikey": "fixture-key",
+        "output": "json",
+        "mode": "queue"
+      }
+    }
+  ],
+  "labels": {
+    "Queue": "34.00 MB",
+    "Speed": "12.00 kB/s"
+  },
+  "status": "active",
+  "variants": [
+    {
+      "settings": {},
+      "poll": [
+        {
+          "path": "/api",
+          "response": {
+            "queue": {
+              "mbleft": 0,
+              "kbpersec": 0
+            }
+          },
+          "query": {
+            "apikey": "fixture-key",
+            "output": "json",
+            "mode": "queue"
+          }
+        }
+      ],
+      "status": "inactive",
+      "labels": {
+        "Queue": "0 B",
+        "Speed": "0 B/s"
+      }
+    }
+  ]
+}

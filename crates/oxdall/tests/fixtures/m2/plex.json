@@ -1,0 +1,69 @@
+{
+  "appid": "aebda823a279b219476c565be863d83739999502",
+  "name": "Plex",
+  "settings": {
+    "token": "fixture-key",
+    "section_1_key": 2,
+    "section_2_key": 3,
+    "ignore_tls": false
+  },
+  "test": [
+    {
+      "path": "/library/recentlyAdded",
+      "response": "<MediaContainer size=\"0\"/>",
+      "query": {
+        "X-Plex-Token": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/library/sections/2/all",
+      "response": "<MediaContainer size=\"14\" librarySectionTitle=\"&lt;script&gt;alert(1)&lt;/script&gt;\"/>",
+      "query": {
+        "X-Plex-Token": "fixture-key"
+      }
+    },
+    {
+      "path": "/library/sections/3/all",
+      "response": "<MediaContainer size=\"7\" librarySectionTitle=\"TV\"/>",
+      "query": {
+        "X-Plex-Token": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "<script>alert(1)</script>": "14",
+    "TV": "7"
+  },
+  "status": "active",
+  "variants": [
+    {
+      "settings": {
+        "section_1_key": 0,
+        "section_2_key": 0
+      },
+      "poll": [],
+      "status": "inactive",
+      "labels": {}
+    },
+    {
+      "settings": {
+        "section_2_key": 0
+      },
+      "poll": [
+        {
+          "path": "/library/sections/2/all",
+          "response": "<MediaContainer size=\"14\" librarySectionTitle=\"&lt;script&gt;alert(1)&lt;/script&gt;\"/>",
+          "query": {
+            "X-Plex-Token": "fixture-key"
+          }
+        }
+      ],
+      "status": "active",
+      "labels": {
+        "<script>alert(1)</script>": "14"
+      }
+    }
+  ]
+}

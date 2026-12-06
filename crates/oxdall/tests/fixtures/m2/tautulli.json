@@ -1,0 +1,42 @@
+{
+  "appid": "93ce76191583a25ac33c1918c5ad0b8a5f260451",
+  "name": "Tautulli",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/v2",
+      "response": {
+        "response": {
+          "result": "success"
+        }
+      },
+      "query": {
+        "apikey": "fixture-key",
+        "cmd": "arnold"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v2",
+      "response": {
+        "response": {
+          "data": {
+            "stream_count": 3
+          }
+        }
+      },
+      "query": {
+        "apikey": "fixture-key",
+        "cmd": "get_activity"
+      }
+    }
+  ],
+  "labels": {
+    "Stream Count": "3"
+  },
+  "status": "inactive",
+  "variants": []
+}

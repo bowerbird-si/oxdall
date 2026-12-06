@@ -138,19 +138,50 @@ core = true
 [[ability]]
 id = "apps.catalog_701"
 upstream = "701 Heimdall-Apps catalog entries (539 Foundation + 162 Enhanced) plus private local applications preservation"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m2_apps_engine.rs::catalog_private_rows_opaque_config_and_icon_fallback",
+]
 core = true
 
 [[ability]]
 id = "apps.declarative_engine"
 upstream = "Tier 1 + Tier 2 declarative TOML enhanced-app engine, structured forms, bound test_config, escaped StatTile"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m2_apps_engine.rs::test_config_saved_credentials_are_origin_and_item_bound",
+  "crates/oxdall/tests/m2_apps_engine.rs::aggregate_body_budget_rejects_multiple_individually_small_replies",
+  "crates/oxdall/tests/m2_apps_engine.rs::plex",
+  "crates/oxdall/tests/m2_apps_engine.rs::transmission",
+  "crates/oxdall/tests/m2_apps_engine.rs::pihole",
+  "crates/oxdall/src/apps/policy.rs::cross_origin_redirect_drops_all_auth_cookies_query_and_body",
+  "crates/oxdall/src/apps/policy.rs::redirects_revalidate_addresses_and_stop_after_three_hops",
+]
 core = true
 
 [[ability]]
 id = "apps.flagship_15"
 upstream = "15 flagship enhanced apps (17 distinct appids) verified with per-identity mock-HTTP fixtures"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m2_apps_engine.rs::sonarr",
+  "crates/oxdall/tests/m2_apps_engine.rs::radarr",
+  "crates/oxdall/tests/m2_apps_engine.rs::prowlarr",
+  "crates/oxdall/tests/m2_apps_engine.rs::bazarr",
+  "crates/oxdall/tests/m2_apps_engine.rs::plex",
+  "crates/oxdall/tests/m2_apps_engine.rs::jellyfin",
+  "crates/oxdall/tests/m2_apps_engine.rs::tautulli",
+  "crates/oxdall/tests/m2_apps_engine.rs::seerr",
+  "crates/oxdall/tests/m2_apps_engine.rs::jellyseerr",
+  "crates/oxdall/tests/m2_apps_engine.rs::overseerr",
+  "crates/oxdall/tests/m2_apps_engine.rs::qbittorrent",
+  "crates/oxdall/tests/m2_apps_engine.rs::sabnzbd",
+  "crates/oxdall/tests/m2_apps_engine.rs::transmission",
+  "crates/oxdall/tests/m2_apps_engine.rs::pihole",
+  "crates/oxdall/tests/m2_apps_engine.rs::adguardhome",
+  "crates/oxdall/tests/m2_apps_engine.rs::portainer",
+  "crates/oxdall/tests/m2_apps_engine.rs::immich",
+]
 core = true
 
 [[ability]]

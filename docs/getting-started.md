@@ -1,7 +1,7 @@
 # Getting started
 
 Oxdall provides a native dashboard and profile editor with tiles, tags, search,
-settings, item import/export, and live qBittorrent statistics.
+settings, item import/export, a built-in app catalog, and live statistics for supported apps.
 
 From the repository, build or run the single binary:
 
@@ -9,7 +9,6 @@ From the repository, build or run the single binary:
 cargo run -- --version
 OXDALL_CONFIG_DIR=/path/to/volume-copy cargo run -- inspect-db
 OXDALL_CONFIG_DIR=/path/to/volume-copy cargo run -- serve
-cargo run --features mysql -- inspect-db
 ```
 
 Make a stopped copy of the Heimdall volume or SQL database first. Oxdall
@@ -32,7 +31,8 @@ Settings are loaded from `<config-dir>/www/.env` or the current directory's
 `.env`. Process variables override the file. A process `FILE__DB_PASSWORD`
 overrides both forms of `DB_PASSWORD` with that file's contents, minus trailing
 line endings. The default database is `<config-dir>/www/app.sqlite`.
-Set `DB_CONNECTION=mysql` plus the `DB_*` connection values for a MySQL build.
+Default binaries include SQLite and MySQL. Set `DB_CONNECTION=mysql` plus the
+`DB_*` connection values to use MySQL or MariaDB.
 Set `OXDALL_SQLITE_JOURNAL_MODE=wal` to opt in to WAL. The default is DELETE.
 
 Before binding, the router checks nginx site configs and their recognized

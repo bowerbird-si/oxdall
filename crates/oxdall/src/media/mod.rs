@@ -100,6 +100,11 @@ fn directory(www: &Path, bucket: Bucket, create: bool) -> Result<Dir, MediaError
     Ok(www.open_dir(bucket.name())?)
 }
 
+pub(crate) fn remote_image(bytes: Vec<u8>) -> Result<(&'static str, Vec<u8>), MediaError> {
+    let (_, mime, safe) = bounded_image(Bucket::Icons, bytes, true)?;
+    Ok((mime, safe))
+}
+
 pub(crate) fn save(www: &Path, bucket: Bucket, bytes: Vec<u8>) -> Result<String, MediaError> {
     let (ext, _, image) = bounded_image(bucket, bytes, true)?;
     let dir = directory(www, bucket, true)?;

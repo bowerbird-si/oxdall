@@ -1,0 +1,21 @@
+<fieldset>
+<legend>Enhanced application</legend>
+@foreach(field in fields)
+@if(field.hidden)
+<input type="hidden" name="config[{{ field.name }}]" value="{{ field.value }}">
+@else
+<label>{{ field.label }}
+@if(field.select)
+<select name="config[{{ field.name }}]" @if(field.multiple) multiple @endif data-default="{{ field.value }}">
+@foreach(option in field.options)
+<option value="{{ option.value }}">{{ option.label }}</option>
+@endforeach
+</select>
+@else
+<input name="config[{{ field.name }}]" type="{{ field.input_type }}" value="{{ field.value }}" autocomplete="off">
+@endif
+</label>
+@endif
+@endforeach
+<button type="button" id="test_config">Test configuration</button><output id="config-result" aria-live="polite"></output>
+</fieldset>

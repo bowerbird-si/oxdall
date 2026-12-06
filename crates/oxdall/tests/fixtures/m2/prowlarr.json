@@ -1,0 +1,48 @@
+{
+  "appid": "de6ff49c94538e6e13a77f75991141a4fe9af8bf",
+  "name": "Prowlarr",
+  "settings": {
+    "apikey": "fixture-key"
+  },
+  "test": [
+    {
+      "path": "/api/v1/system/status",
+      "response": {},
+      "query": {
+        "apikey": "fixture-key"
+      }
+    }
+  ],
+  "poll": [
+    {
+      "path": "/api/v1/indexer",
+      "response": [
+        {
+          "enable": true
+        },
+        {
+          "enable": false
+        }
+      ],
+      "query": {
+        "apikey": "fixture-key"
+      }
+    },
+    {
+      "path": "/api/v1/indexerstatus",
+      "response": [
+        {}
+      ],
+      "query": {
+        "apikey": "fixture-key"
+      }
+    }
+  ],
+  "labels": {
+    "Enabled": "1",
+    "Indexers": "2",
+    "Failed": "1"
+  },
+  "status": "inactive",
+  "variants": []
+}

@@ -1,0 +1,65 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "8941259431327e65f98ef6f45f6e673039837daa"
+name = "Seerr"
+active_values = [{ step = "requests", path = "pending" }]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[fields]]
+key = "requests"
+label = "Requests"
+kind = "select"
+default = "pending"
+options = [{ value = "pending", label = "Pending" }, { value = "approved", label = "Approved" }, { value = "declined", label = "Declined" }, { value = "processing", label = "Processing" }, { value = "available", label = "Available" }, { value = "movie", label = "Movie" }, { value = "tv", label = "Tv" }, { value = "total", label = "Total" }]
+
+[[fields]]
+key = "issues"
+label = "Issues"
+kind = "select"
+default = "open"
+options = [{ value = "open", label = "Open" }, { value = "closed", label = "Closed" }, { value = "video", label = "Video" }, { value = "audio", label = "Audio" }, { value = "subtitles", label = "Subtitles" }, { value = "others", label = "Others" }, { value = "total", label = "Total" }]
+
+[[poll]]
+id = "requests"
+path = "api/v1/request/count"
+auth = [{ type = "header", name = "X-Api-Key", field = "apikey" }]
+
+[[poll]]
+id = "issues"
+path = "api/v1/issue/count"
+auth = [{ type = "header", name = "X-Api-Key", field = "apikey" }]
+
+[[test]]
+id = "test"
+path = "api/v1/auth/me"
+auth = [{ type = "header", name = "X-Api-Key", field = "apikey" }]
+
+[[pairs]]
+id = "requests"
+label = "Requests"
+step = "requests"
+path = "pending"
+fallback = 0
+path_field = "requests"
+
+[[pairs]]
+id = "issues"
+label = "Issues"
+step = "issues"
+path = "open"
+fallback = 0
+path_field = "issues"

@@ -1,0 +1,48 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "6e2a525ceb737f9ed8badcef5eb20d1502e39656"
+name = "Sonarr"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "missing"
+path = "api/v3/wanted/missing?sortKey=series.title"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[poll]]
+id = "queue"
+path = "api/v3/queue?sortKey=series.title"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[test]]
+id = "test"
+path = "api/v3/system/status?sortKey=series.title"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[pairs]]
+id = "missing"
+label = "Missing"
+step = "missing"
+path = "totalRecords"
+fallback = 0
+
+[[pairs]]
+id = "queue"
+label = "Queue"
+step = "queue"
+path = "totalRecords"
+fallback = 0

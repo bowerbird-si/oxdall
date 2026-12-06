@@ -1,0 +1,59 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "de6ff49c94538e6e13a77f75991141a4fe9af8bf"
+name = "Prowlarr"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "indexer"
+path = "api/v1/indexer"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[poll]]
+id = "failure"
+path = "api/v1/indexerstatus"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[test]]
+id = "test"
+path = "api/v1/system/status"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+
+[[pairs]]
+id = "enabled"
+label = "Enabled"
+step = "indexer"
+path = "$"
+fallback = 0
+reduce = "count"
+filters = [{ path = "enable", op = "filter_eq", value = true }]
+
+[[pairs]]
+id = "indexers"
+label = "Indexers"
+step = "indexer"
+path = "$"
+fallback = 0
+reduce = "count"
+
+[[pairs]]
+id = "failed"
+label = "Failed"
+step = "failure"
+path = "$"
+fallback = 0
+reduce = "count"

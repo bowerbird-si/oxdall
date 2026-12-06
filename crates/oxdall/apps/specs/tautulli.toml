@@ -1,0 +1,38 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "93ce76191583a25ac33c1918c5ad0b8a5f260451"
+name = "Tautulli"
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "apikey"
+label = "API key"
+kind = "secret"
+
+[[poll]]
+id = "activity"
+path = "api/v2?cmd=get_activity"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+check = { path = "response.error", absent = true }
+
+[[test]]
+id = "test"
+path = "api/v2?cmd=arnold"
+auth = [{ type = "query", name = "apikey", field = "apikey" }]
+check = { path = "response.error", absent = true }
+
+[[pairs]]
+id = "streams"
+label = "Stream Count"
+step = "activity"
+path = "response.data.stream_count"
+fallback = 0

@@ -1,0 +1,83 @@
+# Request and field contract audited against Heimdall-Apps at 7530e52.
+appid = "34899a33e3d7e33e1966b921ea250350fc71591a"
+name = "Transmission"
+active_when = ["leech"]
+
+[[fields]]
+key = "enabled"
+label = "Enabled"
+kind = "checkbox"
+default = "1"
+
+[[fields]]
+key = "override_url"
+label = "Override URL"
+kind = "url"
+
+[[fields]]
+key = "username"
+label = "Username"
+kind = "text"
+
+[[fields]]
+key = "password"
+label = "Password"
+kind = "secret"
+
+[[fields]]
+key = "dataonly"
+label = "Data only"
+kind = "hidden"
+default = "1"
+
+[[fields]]
+key = "ignore_tls"
+label = "Skip TLS verification"
+kind = "checkbox"
+
+[[poll]]
+id = "torrents"
+path = "transmission/rpc"
+method = "post"
+auth = [{ type = "basic", username = "username", password = "password", optional = true }]
+challenge_header = "X-Transmission-Session-Id"
+check = { path = "result", equals = "success" }
+body = { type = "static_json", value = "{\"method\":\"torrent-get\",\"arguments\":{\"fields\":[\"percentDone\",\"status\",\"rateDownload\",\"rateUpload\"]}}" }
+
+[[pairs]]
+id = "download"
+label = "Download"
+step = "torrents"
+path = "arguments.torrents"
+fallback = 0
+reduce = "sum"
+sum_path = "rateDownload"
+format = "rate_bytes"
+
+[[pairs]]
+id = "upload"
+label = "Upload"
+step = "torrents"
+path = "arguments.torrents"
+fallback = 0
+reduce = "sum"
+sum_path = "rateUpload"
+format = "rate_bytes"
+
+[[pairs]]
+id = "seeds"
+label = "Seeding"
+step = "torrents"
+path = "arguments.torrents"
+fallback = 0
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = 6 }]
+
+[[pairs]]
+id = "leech"
+label = "Downloading"
+step = "torrents"
+path = "arguments.torrents"
+fallback = 0
+reduce = "count"
+filters = [{ path = "status", op = "filter_eq", value = 4 }]

@@ -5,12 +5,22 @@ setInterval(async () => {
   try {
     const response = await request(`${base}/get_stats/${encodeURIComponent(tile.dataset.id)}`);
     if (!response.ok) throw new Error();
-    const { counters, status } = await response.json();
+    const { pairs, status } = await response.json();
     tile.replaceChildren();
-    if (counters) for (const [key,label] of [["leech","downloading"],["seeds","completed"],["download","B/s down"],["upload","B/s up"]]) {
-      const value = document.createElement("span");
-      value.textContent = `${counters[key]} ${label}`;
-      tile.append(value);
+    if (pairs?.length) {
+      const list = document.createElement("ul");
+      list.className = "livestats";
+      for (const pair of pairs) {
+        const row = document.createElement("li");
+        const label = document.createElement("span");
+        const value = document.createElement("strong");
+        label.className = "title";
+        label.textContent = pair.label;
+        value.textContent = pair.value;
+        row.append(label, " ", value);
+        list.append(row);
+      }
+      tile.append(list);
     }
     setTimeout(() => statsQueue.push(tile), status === "active" ? 5000 : 30000);
   } catch {
