@@ -1,0 +1,8 @@
+@extends('layouts.users')
+@section('account')
+<ul id="userlist">
+@foreach(user in profiles)
+<li><form action="{{ user.path }}" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button>{{ user.username }}</button></form></li>
+@endforeach
+</ul>
+@endsection

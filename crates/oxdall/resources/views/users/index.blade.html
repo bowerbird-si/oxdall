@@ -1,0 +1,12 @@
+@extends('layouts.app')
+@section('content')
+<h1>Users</h1><a href="{{ base }}/users/create">Add profile</a>
+<table class="table"><thead><tr><th>Profile</th><th>Email</th><th>Actions</th></tr></thead><tbody>
+ @foreach(user in profiles)
+ <tr><td>{{ user.name }}</td><td>{{ user.email }}</td><td>
+  <a href="{{ user.edit }}">Edit</a>
+  @if(user.delete != '')<form action="{{ user.delete }}" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button>Delete</button></form>@endif
+ </td></tr>
+ @endforeach
+</tbody></table>
+@endsection

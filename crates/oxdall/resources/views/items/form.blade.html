@@ -1,0 +1,21 @@
+<form class="editor" action="{{ action }}" method="post" enctype="multipart/form-data" id="item-form" data-id="{{ item_id }}">
+ <input type="hidden" name="_token" value="{{ csrf }}">
+ <label>Title <input required maxlength="255" name="title" value="{{ title_value }}"></label>
+ <label>URL <input required type="url" name="url" value="{{ url }}"></label>
+ <button type="button" data-lookup>Look up website title</button>
+ <label>Description <textarea name="appdescription">{{ appdescription }}</textarea></label>
+ <label>Colour <input type="text" name="colour" value="{{ colour }}" placeholder="#303943"></label>
+ <label>Icon path or URL <input name="icon" value="{{ icon }}"></label>
+ @if(icon_url != '')<img class="upload-preview" src="{{ icon_url }}" alt="">@endif
+ <label>Upload icon <input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"></label>
+ <label>Application <select name="appid"><option value="">Generic</option>@foreach(app in applications)<option value="{{ app.id }}" @if(app.selected) selected @endif>{{ app.name }}</option>@endforeach</select></label>
+ <div id="application-config" hidden>@include('items.enable')</div>
+ <label>Tags
+   <select name="tags[]" multiple>@foreach(tag in tags)<option value="{{ tag.id }}" @if(tag.selected) selected @endif>{{ tag.name }}</option>@endforeach</select>
+ </label>
+ <input type="hidden" name="tags[]" value="">
+ <input type="hidden" name="pinned" value="0">
+ <label><input type="checkbox" name="pinned" value="1" @if(pinned) checked @endif> Pinned</label>
+ <button><i class="fas fa-save"></i> Save</button>
+</form>
+@include('items.preview')

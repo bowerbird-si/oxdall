@@ -1,0 +1,7 @@
+@extends('layouts.app')
+@section('content')
+<h1>Import items</h1>
+<p>Choose a Heimdall export file to import items and tags.</p>
+<form id="item-import"><input type="file" accept="application/json,.json" required><button>Import</button></form>
+<ul id="import-preview"></ul><output id="import-result" role="status"></output>
+@endsection

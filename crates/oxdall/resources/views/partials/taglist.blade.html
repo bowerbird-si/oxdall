@@ -1,0 +1,3 @@
+<div id="taglist" class="taglist">
+ @foreach(tag in tags)<a class="tag link{{ tag.contrast }}" style="background-color: {{ tag.colour }}" href="{{ tag.link }}">{{ tag.title }}</a>@endforeach
+</div>

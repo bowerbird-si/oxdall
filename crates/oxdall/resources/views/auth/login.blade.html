@@ -1,0 +1,9 @@
+@extends('layouts.users')
+@section('account')
+<p>Sign in as <strong>{{ username }}</strong> or <a href="{{ base }}/userselect">choose another profile</a>.</p>
+<form action="{{ base }}/login" method="post">
+ <input type="hidden" name="_token" value="{{ csrf }}">
+ <label>Password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+ <button>Sign in</button>
+</form>
+@endsection

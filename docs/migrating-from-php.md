@@ -6,11 +6,11 @@
 3. Rehearse changes against the copy, not the live instance. A tile title edit
    does not parse or rewrite the enhanced connector's saved configuration.
    Private catalog rows and duplicate item/tag edges are left in place.
-4. Keep running Heimdall for dashboard features outside the M0 scope.
+4. Sign in, check profile and tile visibility, and confirm any needed connector is supported before cutting over.
 
 ## qBittorrent routes
 
-| Route | M0 behavior |
+| Route | Oxdall behaviour |
 | --- | --- |
 | `GET /health` | Counts profiles and live app tiles. |
 | `POST /appload` | Takes `app` and optional `item_id`. Returns catalog metadata. Includes saved `appvalue` only for an authorized editor of a matching live tile. |

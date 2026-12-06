@@ -1,0 +1,12 @@
+@if(search_enabled)
+<div class="searchform">
+ <form action="{{ base }}/search" method="get" target="{{ target }}">
+  <div id="search-container" class="input-container">
+   <label>Provider <select name="provider">@foreach(p in providers)<option value="{{ p.id }}" @if(p.selected) selected @endif>{{ p.name }}</option>@endforeach</select></label>
+   <input type="search" name="q" class="homesearch" placeholder="Search…" aria-label="Search" list="search-suggestions">
+   <datalist id="search-suggestions"></datalist>
+   <button>Search</button>
+  </div>
+ </form>
+</div>
+@endif

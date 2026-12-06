@@ -1,0 +1,10 @@
+<form class="editor" action="{{ action }}" method="post" enctype="multipart/form-data">
+ <input type="hidden" name="_token" value="{{ csrf }}">
+ <label>Title <input required maxlength="255" name="title" value="{{ title_value }}"></label>
+ <label>Colour <input name="colour" value="{{ colour }}"></label>
+ <label>Icon path or URL <input name="icon" value="{{ icon }}"></label>
+ <label>Upload icon <input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"></label>
+ <input type="hidden" name="pinned" value="0">
+ <label><input type="checkbox" name="pinned" value="1" @if(pinned) checked @endif> Pinned</label>
+ <button>Save</button>
+</form>

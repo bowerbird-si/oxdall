@@ -1,0 +1,12 @@
+<div id="sortable" data-order="{{ base }}/order">
+@if(grouped)
+  @foreach(category in categories)
+    <section class="category" data-id="{{ category.id }}">
+      <h2>{{ category.title }}</h2>
+      <div class="tile-grid">@foreach(app in category.apps) @include('item') @endforeach</div>
+    </section>
+  @endforeach
+@else
+  <div class="tile-grid">@foreach(app in apps) @include('item') @endforeach</div>
+@endif
+</div>

@@ -1,0 +1,50 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #eef4fa; background: #121923; }
+body { margin: 0; background: #121923; }
+[hidden] { display: none !important; }
+a { color: #bbdefb; }
+#app { min-height: 100vh; background-size: cover; background-attachment: fixed; }
+#app .content .appheader { display: flex; position: static; height: auto; overflow: visible; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; background: #121923e8; padding: 1rem 5%; color: #eef4fa; }
+#main { width: min(94%, 76rem); margin: 1.5rem auto; color: #eef4fa; }
+#app .content .appheader a { color: #eef4fa; padding: .3rem; }
+#app .appheader nav { position: static; flex-direction: row; height: auto; width: auto; background: transparent; }
+.appheader nav, .actions, .dash-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.brand { font-weight: 750; font-size: 1.4rem; }
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 16rem),1fr)); gap: .8rem; }
+.tile-grid .item-container { width: auto; margin: 0; position: relative; }
+.tile-grid .item-container .item { width: 100%; }
+.item-container.dragging { opacity: .4; }
+.account-panel, .editor, .table, .pinlist { background: #161e28ed; border-radius: .6rem; padding: 1rem; }
+.account-panel { max-width: 34rem; margin: auto; }
+.editor { display: grid; gap: .8rem; max-width: 44rem; }
+.editor label, .account-panel label { display: block; }
+.editor label input:not([type=checkbox]), .editor textarea, .editor select, .account-panel label input { display: block; width: 100%; margin-top: .2rem; }
+.editor fieldset { display: grid; gap: .6rem; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table td, .table th { padding: .6rem; text-align: left; }
+.table form { display: inline-block; }
+.upload-preview { max-width: 7rem; max-height: 7rem; }
+.pinlist, .dash-actions, .actions { margin: 1rem 0; }
+.pinlist ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+button, .btn { cursor: pointer; }
+button, input, select, textarea { font: inherit; }
+.quicklauncher-row.active { outline: 2px solid #6abaff; }
+.fa,.fas { font-family: system-ui,sans-serif; font-style: normal; display: inline-block; min-width: 1em; text-align: center; }
+.fa-arrow-alt-to-right::before { content:"➜"; }
+.fa-arrow-rotate-right::before,.fa-undo::before { content:"↶"; }
+.fa-ban::before { content:"⊘"; }
+.fa-check::before,.fa-circle-check::before { content:"✓"; }
+.fa-circle-xmark::before,.fa-times::before,.fa-times-circle::before { content:"✕"; }
+.fa-cloud-download::before,.fa-file-arrow-down::before { content:"↓"; }
+.fa-cogs::before { content:"⚙"; }
+.fa-edit::before,.fa-pencil::before { content:"✎"; }
+.fa-exchange::before { content:"⇄"; }
+.fa-exclamation-triangle::before { content:"⚠"; }
+.fa-file-arrow-up::before { content:"↑"; }
+.fa-list::before { content:"☰"; }
+.fa-plus::before { content:"＋"; }
+.fa-save::before { content:"▣"; }
+.fa-tag::before { content:"◇"; }
+.fa-th::before { content:"▦"; }
+.fa-thumbtack::before { content:"◆"; }
+.fa-trash-alt::before { content:"⌫"; }
+.fa-user::before { content:"♙"; }

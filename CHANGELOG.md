@@ -8,6 +8,9 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ### Added
 
+- Core dashboard with profile sessions, item and tag editors, preferences, quick launcher, local search providers and JSON import/export.
+- Embedded dashboard views and browser assets, independent SVG filtering and geometric backgrounds, and checked outbound icon and website lookups.
+
 - The package scaffold.
 - Heimdall 2.8.5 database initialization and in-place repositories for
   SQLite and optional MySQL/MariaDB, including a non-executing job inventory.

@@ -6,7 +6,9 @@ mod apps;
 pub mod config;
 pub mod data;
 pub mod i18n;
+mod media;
 pub mod nginx_gate;
+mod search;
 pub mod web;
 
 /// Errors from loading configuration or opening a Heimdall volume.
@@ -49,6 +51,9 @@ pub enum OxdallError {
         /// Non-secret diagnostic.
         reason: &'static str,
     },
+    /// Secure random generation failed.
+    #[error("could not initialize secure randomness")]
+    Randomness,
     /// Filesystem or listener operation failed.
     #[error(transparent)]
     Io(#[from] std::io::Error),

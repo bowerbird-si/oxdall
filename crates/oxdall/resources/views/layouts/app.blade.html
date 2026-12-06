@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ page_title }} · Oxdall</title>
+  <link rel="stylesheet" href="{{ base }}/assets/app.css">
+  @if(custom_css)<link id="custom_css" rel="stylesheet" href="{{ base }}/assets/custom.css">@endif
+</head>
+<body data-base="{{ base }}" data-export="{{ base }}/api/item">
+<div id="app" data-background="{{ background }}">
+  <div class="content">
+    <header class="appheader">
+      <a class="brand" href="{{ home }}">Oxdall</a>
+      <nav aria-label="Dashboard">
+        <a href="{{ home }}"><i class="fas fa-th" aria-hidden="true"></i> Dashboard</a>
+        @if(writable)
+          <a href="{{ base }}/items"><i class="fas fa-list" aria-hidden="true"></i> Items</a>
+          <a href="{{ base }}/tags"><i class="fas fa-tag" aria-hidden="true"></i> Tags</a>
+          <a href="{{ base }}/settings"><i class="fas fa-cogs" aria-hidden="true"></i> Settings</a>
+          @if(admin)<a href="{{ base }}/users"><i class="fas fa-user" aria-hidden="true"></i> Users</a>@endif
+        @endif
+        <a href="{{ base }}/userselect">Switch profile</a>
+        @if(authenticated)<form action="{{ base }}/logout" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button>Sign out</button></form>@endif
+      </nav>
+    </header>
+    <main id="main">@yield('content')</main>
+    @if(launcher) @include('partials.quicklauncher') @endif
+  </div>
+</div>
+<script src="{{ base }}/assets/jquery.min.js" defer></script>
+<script src="{{ base }}/assets/app.js" defer></script>
+@yield('scripts')
+@if(custom_js)<script id="custom_js" src="{{ base }}/assets/custom.js" defer></script>@endif
+</body>
+</html>

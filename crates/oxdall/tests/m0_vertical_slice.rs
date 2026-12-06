@@ -83,6 +83,27 @@ async fn request(
         req = req.header(header::AUTHORIZATION, credential);
     }
     let body = if let Some(body) = body {
+        let session = app
+            .clone()
+            .oneshot({
+                let mut req = Request::builder().uri("/");
+                if let Some(credential) = credential {
+                    req = req.header(header::AUTHORIZATION, credential);
+                }
+                req.body(Body::empty()).unwrap()
+            })
+            .await
+            .unwrap();
+        let cookie = session.headers()[header::SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap();
+        req = req
+            .header(header::COOKIE, cookie)
+            .header("x-csrf-token", session.headers()["x-csrf-token"].clone());
+
         req = req
             .method("POST")
             .header(header::CONTENT_TYPE, "application/json");

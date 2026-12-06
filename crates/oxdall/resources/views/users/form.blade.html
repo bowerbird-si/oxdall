@@ -1,0 +1,14 @@
+<form class="editor" action="{{ action }}" method="post" enctype="multipart/form-data">
+ <input type="hidden" name="_token" value="{{ csrf }}">
+ <label>Username <input required name="username" value="{{ username }}" autocomplete="username"></label>
+ <label>Email <input required name="email" type="email" value="{{ email }}"></label>
+ <label>Password <input name="password" type="password" autocomplete="new-password"></label>
+ <label>Confirm password <input name="password_confirmation" type="password" autocomplete="new-password"></label>
+ @if(editing)<label><input type="checkbox" name="clear_password" value="1"> Remove password</label>@endif
+ <input type="hidden" name="public_front" value="0">
+ <label><input type="checkbox" name="public_front" value="1" @if(public_front) checked @endif> Public dashboard</label>
+ <label>Autologin UUID (or type “generate”) <input name="autologin" value="{{ autologin }}"></label>
+ @if(avatar != '')<img class="upload-preview" src="{{ avatar }}" alt="">@endif
+ <label>Avatar <input type="file" name="avatar" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+ <button>Save</button>
+</form>

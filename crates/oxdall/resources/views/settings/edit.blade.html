@@ -1,0 +1,6 @@
+@extends('layouts.app')
+@section('content')
+<h1>{{ page_title }}</h1>
+@include('settings.form')
+<form action="{{ clear }}" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button>Clear</button></form>
+@endsection

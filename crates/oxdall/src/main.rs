@@ -58,11 +58,6 @@ async fn run() -> Result<()> {
         );
         return Ok(());
     }
-    if config.force_https {
-        return Err(OxdallError::InvalidConfig {
-            key: "FORCE_HTTPS (M0 does not serve native TLS; use a reverse proxy)".into(),
-        });
-    }
     if let oxdall::config::Database::Sqlite { path, .. } = &config.database
         && path.starts_with(root.join("www"))
     {
@@ -76,7 +71,11 @@ async fn run() -> Result<()> {
     })?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("oxdall listening on {}", listener.local_addr()?);
-    axum::serve(listener, router).await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
 

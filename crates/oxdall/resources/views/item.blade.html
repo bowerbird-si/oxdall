@@ -1,0 +1,12 @@
+<section class="item-container" data-name="{{ app.title }}" data-id="{{ app.id }}" @if(app.is_tag) data-drop-tag="{{ app.id }}" @endif @if(app.edit != '') draggable="true" @endif>
+  <div class="item" style="background-color: {{ app.colour }}">
+    <div class="app-icon-container">@if(app.icon != '')<img class="app-icon" src="{{ app.icon }}" alt="">@endif</div>
+    <div class="details">
+      <div class="title{{ app.contrast }}">{{ app.title }}</div>
+      @if(app.live)<div data-id="{{ app.id }}" class="livestats-container{{ app.contrast }}"></div>@endif
+    </div>
+    @if(app.link != '')<a rel="noopener noreferrer" class="link{{ app.contrast }}" href="{{ app.link }}" @if(!app.is_tag) target="{{ target }}" @endif aria-label="Open {{ app.title }}"><i class="fas fa-arrow-alt-to-right"></i></a>@endif
+  </div>
+  @if(app.edit != '')<a class="item-edit" href="{{ app.edit }}" aria-label="Edit {{ app.title }}"><i class="fas fa-pencil"></i></a>@endif
+  @if(app.description != '')<div class="tooltip">{{ app.description }}</div>@endif
+</section>

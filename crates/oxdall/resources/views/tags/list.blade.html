@@ -1,0 +1,22 @@
+@extends('layouts.app')
+@section('content')
+<h1>{{ page_title }}</h1>
+<nav class="actions">
+ <a href="{{ new }}">Add</a>
+ @if(trash) <a href="{{ list_path }}">Back to list</a> @else <a href="{{ trash_path }}">Trash</a> @endif
+ @if(is_items && !trash)<a href="{{ base }}/api/item" download="HeimdallExport.json">Export</a><a href="{{ base }}/import">Import</a>@endif
+</nav>
+<table class="table"><thead><tr><th>Title</th><th>Actions</th></tr></thead><tbody>
+@foreach(item in entries)
+<tr><td>{{ item.title }}</td><td>
+ @if(trash)
+  @if(item.deletable)<form action="{{ item.restore }}" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button><i class="fas fa-undo"></i> Restore</button></form>@endif
+ @else
+  @if(item.edit != '')<a href="{{ item.edit }}"><i class="fas fa-edit"></i> Edit</a>@endif
+  @if(item.pin != '')<form action="{{ item.pin }}" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button>@if(item.pinned) Unpin @else Pin @endif</button></form>@endif
+  @if(item.deletable)<form action="{{ item.delete }}" method="post"><input type="hidden" name="_token" value="{{ csrf }}"><button><i class="fas fa-trash-alt"></i> Delete</button></form>@endif
+ @endif
+</td></tr>
+@endforeach
+</tbody></table>
+@endsection

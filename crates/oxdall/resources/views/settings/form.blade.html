@@ -1,0 +1,10 @@
+<form class="editor" action="{{ action }}" method="post" enctype="multipart/form-data">
+ <input type="hidden" name="_token" value="{{ csrf }}">
+ @if(textarea)<label>Value <textarea name="value">{{ value }}</textarea></label>
+ @elseif(checkbox)<input type="hidden" name="value" value="0"><label><input type="checkbox" name="value" value="1" @if(checked) checked @endif> Enabled</label>
+ @elseif(image)<label>Background <input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+ @elseif(select)<label>Value <select name="value"><option value="">None</option>@foreach(option in options)<option value="{{ option.id }}" @if(option.selected) selected @endif>{{ __(option.name) }}</option>@endforeach</select></label>
+ @else<label>Value <input name="value" value="{{ value }}"></label>
+ @endif
+ <button>Save</button>
+</form>

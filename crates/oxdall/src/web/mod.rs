@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path, Request, State},
+    extract::{DefaultBodyLimit, Extension, Path, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
@@ -16,6 +16,16 @@ use oxblade::{engine::Environment, loader::MemoryLoader, translate::Translator};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
+
+mod auth;
+mod dashboard;
+mod exchange;
+mod media_routes;
+mod search_routes;
+mod session;
+mod views;
+
+use auth::Access;
 
 use crate::{
     Result,
@@ -35,14 +45,14 @@ struct Web {
     policy: NginxAccessPolicy,
     passwords: Arc<Semaphore>,
     outbound: Arc<Semaphore>,
+    sessions: Arc<session::Sessions>,
+    limit: Arc<auth::Limit>,
 }
 
 /// Constructs the router after checking the nginx cutover policy.
 ///
-/// The caller must wait for success before binding a listener. M0 recognizes a
-/// password-bearing Heimdall profile via HTTP Basic, not a PHP session cookie.
-/// When a migrated nginx Basic gate is also active, the same request must
-/// satisfy both the nginx gate and the profile password for editor access.
+/// Wait for success before binding a listener. For trusted proxy authentication,
+/// serve the router using Axum connect info with the direct peer socket address.
 ///
 /// ```no_run
 /// # async fn example() -> oxdall::Result<()> {
@@ -54,13 +64,8 @@ struct Web {
 pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
     let policy = nginx_gate::inspect(&config.config_dir, config.allow_unmanaged_nginx)?;
     let catalog = Catalog::embedded()?;
-    let views = Environment::builder(
-        MemoryLoader::new()
-            .view("config", include_str!("qbittorrent-config.blade.html"))
-            .view("stats", include_str!("qbittorrent-stats.blade.html")),
-    )
-    .translator(catalog.clone())
-    .build();
+    let views = views::environment(catalog.clone());
+    let sessions = Arc::new(session::Sessions::new(&config)?);
     let state = Web {
         config: Arc::new(config),
         db,
@@ -69,16 +74,40 @@ pub fn router(config: Config, db: OxdallDb) -> Result<Router> {
         policy,
         passwords: Arc::new(Semaphore::new(4)),
         outbound: Arc::new(Semaphore::new(16)),
+        sessions,
+        limit: Arc::new(auth::Limit::default()),
     };
-    Ok(Router::new()
+    let routes = Router::new()
         .route("/health", get(health))
         .route("/appload", post(appload))
         .route("/view/{name_view}", get(view))
         .route("/test_config", post(test_config))
         .route("/get_stats/{id}", get(stats))
-        .layer(DefaultBodyLimit::max(16 * 1024))
+        .route("/login", get(auth::login_page).post(auth::login))
+        .route("/logout", post(auth::logout))
+        .route("/userselect", get(auth::select_page))
+        .route("/userselect/{id}", post(auth::select))
+        .route("/autologin/{token}", get(auth::autologin))
+        .merge(dashboard::routes())
+        .merge(exchange::routes())
+        .merge(media_routes::routes())
+        .merge(search_routes::routes())
+        .layer(DefaultBodyLimit::max(auth::MAX_BODY))
+        .layer(middleware::from_fn_with_state(state.clone(), auth::gate))
         .layer(middleware::from_fn_with_state(state.clone(), nginx_auth))
-        .with_state(state))
+        .with_state(state.clone());
+    let prefix = state.config.app_url.path().trim_end_matches('/');
+    Ok(if prefix.is_empty() {
+        routes
+    } else {
+        Router::new().nest(prefix, routes).route(
+            &format!("{prefix}/"),
+            get({
+                let go = prefix.to_owned();
+                move || async move { axum::response::Redirect::to(&go) }
+            }),
+        )
+    })
 }
 
 fn basic(headers: &HeaderMap) -> Option<(String, Vec<u8>)> {
@@ -135,38 +164,24 @@ fn challenge() -> Response {
         .into_response()
 }
 
-async fn actor(state: &Web, headers: &HeaderMap) -> WebResult<Option<i64>> {
-    let Some((username, password)) = basic(headers) else {
-        return Ok(None);
-    };
-    let Some(user) = state.db.user_by_name(&username).await.map_err(internal)? else {
-        return Ok(None);
-    };
-    let Some(hash) = user.password else {
-        return Ok(None);
-    };
-    let permit = state
-        .passwords
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let valid = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        nginx_gate::verify_bcrypt(&password, &hash)
-    })
-    .await
-    .unwrap_or(false);
-    Ok(valid.then_some(user.id))
+impl Web {
+    fn path(&self, suffix: &str) -> String {
+        let base = self.config.app_url.path().trim_end_matches('/');
+        if suffix == "/" && !base.is_empty() {
+            return base.to_owned();
+        }
+        format!("{base}{suffix}")
+    }
+
+    fn www(&self) -> std::path::PathBuf {
+        self.config.config_dir.join("www")
+    }
 }
 
 fn has_roles(item: &Item) -> bool {
     item.role
         .as_deref()
         .is_some_and(|role| !matches!(role.trim(), "" | "[]" | "null"))
-}
-
-fn can_edit(actor: i64, item: &Item) -> bool {
-    !has_roles(item) && (actor == item.user_id || (actor == 1 && item.user_id == 0))
 }
 
 type WebResult<T> = std::result::Result<T, StatusCode>;
@@ -204,7 +219,12 @@ impl Id {
     }
 }
 
-async fn appload(State(state): State<Web>, headers: HeaderMap, body: Bytes) -> WebResult<Json<Value>> {
+async fn appload(
+    State(state): State<Web>,
+    Extension(access): Extension<Access>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> WebResult<Json<Value>> {
     let req: AppLoad = payload(&state, &headers, &body)?;
     let mut app = if let Some(app) = state.db.application(&req.app).await.map_err(internal)? {
         serde_json::to_value(app).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
@@ -223,11 +243,10 @@ async fn appload(State(state): State<Web>, headers: HeaderMap, body: Bytes) -> W
     if req.app == QBITTORRENT {
         app["custom"] = json!("qBittorrent.config");
         if let Some(id) = req.item_id
-            && let Some(actor) = actor(&state, &headers).await?
             && let Some(item) = state.db.item(id.value()?).await.map_err(internal)?
             && item.kind == 0
             && item.appid.as_deref() == Some(QBITTORRENT)
-            && can_edit(actor, &item)
+            && access.edits(&item)
         {
             app["appvalue"] = json!(item.description);
         }
@@ -287,10 +306,12 @@ struct TestInput {
     password: Option<String>,
 }
 
-async fn test_config(State(state): State<Web>, headers: HeaderMap, body: Bytes) -> WebResult<Json<Value>> {
-    let Some(actor) = actor(&state, &headers).await? else {
-        return Err(StatusCode::FORBIDDEN);
-    };
+async fn test_config(
+    State(state): State<Web>,
+    Extension(access): Extension<Access>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> WebResult<Json<Value>> {
     let input = match payload(&state, &headers, &body)? {
         TestRequest::Nested { data } | TestRequest::Flat(data) => data,
     };
@@ -306,10 +327,7 @@ async fn test_config(State(state): State<Web>, headers: HeaderMap, body: Bytes) 
                 .await
                 .map_err(internal)?
                 .ok_or(StatusCode::FORBIDDEN)?;
-            if item.kind != 0
-                || !can_edit(actor, &item)
-                || item.appid.as_deref() != Some(input.appid.as_str())
-            {
+            if item.kind != 0 || !access.edits(&item) || item.appid.as_deref() != Some(input.appid.as_str()) {
                 return Err(StatusCode::FORBIDDEN);
             }
             Some(item)
@@ -350,25 +368,16 @@ async fn test_config(State(state): State<Web>, headers: HeaderMap, body: Bytes) 
 }
 
 // JavaScript's legacy form encoding nests the connector input in data[...].
-fn payload<T: serde::de::DeserializeOwned>(state: &Web, headers: &HeaderMap, body: &[u8]) -> WebResult<T> {
+fn payload<T: serde::de::DeserializeOwned>(_state: &Web, headers: &HeaderMap, body: &[u8]) -> WebResult<T> {
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.split(';').next())
         .map(str::trim)
         .unwrap_or("");
-    let origin = headers.get(header::ORIGIN);
-    if origin.is_some_and(|value| {
-        value.as_bytes() != state.config.app_url.origin().ascii_serialization().as_bytes()
-    }) || headers
-        .get("sec-fetch-site")
-        .is_some_and(|value| value != "same-origin" && value != "none")
-    {
-        return Err(StatusCode::FORBIDDEN);
-    }
     match content_type {
         "application/json" => serde_json::from_slice(body).map_err(|_| StatusCode::BAD_REQUEST),
-        "application/x-www-form-urlencoded" if origin.is_some() => {
+        "application/x-www-form-urlencoded" => {
             let mut fields = BTreeMap::new();
             let mut data = BTreeMap::new();
             for (key, value) in url::form_urlencoded::parse(body) {
@@ -393,27 +402,24 @@ fn payload<T: serde::de::DeserializeOwned>(state: &Web, headers: &HeaderMap, bod
             }
             serde_json::from_value(json!(fields)).map_err(|_| StatusCode::BAD_REQUEST)
         }
-        "application/x-www-form-urlencoded" => Err(StatusCode::FORBIDDEN),
         _ => Err(StatusCode::UNSUPPORTED_MEDIA_TYPE),
     }
 }
 
-async fn stats(State(state): State<Web>, Path(id): Path<i64>, headers: HeaderMap) -> Json<Value> {
-    match stats_inner(state, id, headers).await {
+async fn stats(
+    State(state): State<Web>,
+    Path(id): Path<i64>,
+    Extension(access): Extension<Access>,
+) -> Json<Value> {
+    match stats_inner(state, id, access).await {
         Some(stats) => Json(stats),
         None => Json(json!({"status":"inactive", "html":""})),
     }
 }
 
-async fn stats_inner(state: Web, id: i64, headers: HeaderMap) -> Option<Value> {
+async fn stats_inner(state: Web, id: i64, access: Access) -> Option<Value> {
     let item = state.db.item(id).await.ok()??;
-    if item.kind != 0 || item.appid.as_deref() != Some(QBITTORRENT) || has_roles(&item) {
-        return None;
-    }
-    if item.user_id != 0
-        && actor(&state, &headers).await.ok()? != Some(item.user_id)
-        && !state.db.user(item.user_id).await.ok()??.public_front
-    {
+    if item.kind != 0 || item.appid.as_deref() != Some(QBITTORRENT) || !access.sees(&item) {
         return None;
     }
     let _permit = state.outbound.try_acquire().ok()?;
@@ -439,7 +445,9 @@ async fn stats_inner(state: Web, id: i64, headers: HeaderMap) -> Option<Value> {
             }),
         )
         .ok()?;
-    Some(json!({"status": if leech == 0 { "inactive" } else { "active" }, "html": html}))
+    Some(
+        json!({"status": if leech == 0 { "inactive" } else { "active" }, "html": html, "counters":{"leech":leech,"seeds":seeds,"download":download,"upload":upload}}),
+    )
 }
 
 #[cfg(test)]

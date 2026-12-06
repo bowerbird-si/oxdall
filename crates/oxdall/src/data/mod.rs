@@ -13,7 +13,9 @@ use url::Url;
 
 use crate::{OxdallError, Result, config::Database};
 
+pub(crate) mod dashboard;
 mod repositories;
+pub(crate) use dashboard::ItemWrite;
 #[doc(inline)]
 pub use repositories::*;
 
@@ -34,7 +36,7 @@ enum Backend {
 /// ```
 #[derive(Clone)]
 pub struct OxdallDb {
-    pool: AnyPool,
+    pub(crate) pool: AnyPool,
     backend: Backend,
 }
 

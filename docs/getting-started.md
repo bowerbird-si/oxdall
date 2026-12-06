@@ -1,7 +1,7 @@
 # Getting started
 
-M0 provides a database cutover rehearsal, the nginx access gate, and one
-enhanced connector. It does not expose a complete dashboard or profile editor.
+Oxdall provides a native dashboard and profile editor with tiles, tags, search,
+settings, item import/export, and live qBittorrent statistics.
 
 From the repository, build or run the single binary:
 
@@ -20,10 +20,13 @@ database read-only. For MySQL or MariaDB, create an empty schema first when
 testing fresh initialization.
 
 `serve` listens on `127.0.0.1:8080` by default. Change the address with
-`OXDALL_BIND`. M0 serves HTTP only. Keep the listener behind a TLS reverse proxy
-when accessing it remotely. Set `APP_URL` to the browser-facing origin so
-same-origin form submissions pass the origin check. Native TLS is not available
-in this milestone. `serve` refuses startup if `FORCE_HTTPS=true`.
+`OXDALL_BIND`. Oxdall serves HTTP directly. Keep the listener behind a TLS reverse proxy
+when accessing it remotely. Set `APP_URL` to the browser-facing origin and
+optional mount path, for example `https://dashboard.example.test/heimdall`.
+Forward the path without stripping the prefix. Configure a stable Laravel-style
+`APP_KEY` of at least 32 bytes to keep sessions across restarts. Session and
+remember-me cookies are HttpOnly and SameSite=Lax. An HTTPS `APP_URL` or
+`FORCE_HTTPS=true` also sets Secure.
 
 Settings are loaded from `<config-dir>/www/.env` or the current directory's
 `.env`. Process variables override the file. A process `FILE__DB_PASSWORD`
@@ -38,9 +41,24 @@ including health. Unknown access rules block startup. Use
 `OXDALL_ALLOW_UNMANAGED_NGINX=true` only once another proxy is enforcing the
 intended access policy.
 
-For this milestone, authenticate editor requests with a Heimdall username
-and password over HTTP Basic. A passwordless profile is not an editor over HTTP.
-If the nginx gate also requires Basic auth, editor requests must satisfy both
-stores with the same credentials. Profile sessions, autologin, and trusted-proxy
-identity are not active yet. Shared or public-profile tiles can show read-only
-stats without exposing saved settings.
+Sign in to a protected profile with its Heimdall password, or use HTTP Basic.
+For API mutations, first GET an authorized page and reuse its session cookie
+and `X-CSRF-TOKEN` response header. The nginx access gate, when configured,
+still applies independently to every route.
+
+A passwordless profile is editable by its visitors. If the main profile is
+passwordless, visitors can manage users, so protect that profile before
+exposing the app. A protected profile with Public dashboard enabled allows
+read-only browsing and escaped statistics, but not settings, app
+configuration, or import/export. Only profile 1 manages users.
+
+For trusted proxy sign-in, configure literal IPs or CIDRs in `TRUSTED_PROXIES`
+and exact hostnames or authorities in `TRUSTED_HOSTS` (comma-separated).
+Only matching direct peers and Host headers can forward `REMOTE_USER` and
+the role header (`AUTH_ROLES_HEADER`, default `remote-groups`, split with
+`AUTH_ROLES_DELIMITER`, default comma). The proxy must replace those headers
+and must not forward client-supplied identity headers.
+
+Existing custom CSS and JavaScript still render on migrated volumes. Editing
+or clearing custom JavaScript on a passwordless profile requires
+`OXDALL_ALLOW_CUSTOM_JS=true`.

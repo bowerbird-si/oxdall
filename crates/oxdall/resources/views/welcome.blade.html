@@ -1,0 +1,25 @@
+@extends('layouts.app')
+@section('content')
+@include('partials.taglist')
+  @include('partials.search')
+  @if(empty)
+    <div class="message-container2"><p>No pinned apps yet.</p></div>
+  @endif
+  @include('sortable')
+  @if(writable)
+    @include('add')
+    <details class="pinlist">
+      <summary>Pinned items</summary>
+      <ul>
+      @foreach(app in all_apps)
+        <li><form method="post" action="{{ app.pin }}">
+          <input type="hidden" name="_token" value="{{ csrf }}">
+          <button><i class="fas fa-thumbtack" aria-hidden="true"></i>
+            @if(app.pinned) Unpin @else Pin @endif {{ app.title }}
+          </button>
+        </form></li>
+      @endforeach
+      </ul>
+    </details>
+  @endif
+@endsection

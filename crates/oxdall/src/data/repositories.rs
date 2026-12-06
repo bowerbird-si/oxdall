@@ -20,6 +20,7 @@ pub struct Item {
     /// Navigation URL.
     pub url: String,
     /// Opaque enhanced app configuration. May contain secrets and need not be valid JSON.
+    /// Non-UTF-8 values are not exposed as text. They remain untouched in storage.
     pub description: Option<String>,
     /// Whether the tile is pinned.
     pub pinned: bool,
@@ -45,15 +46,17 @@ pub struct Item {
     pub role: Option<String>,
 }
 impl Item {
-    const SELECT: &str = "SELECT `id` + 0, `title`, `colour`, `icon`, `url`, `description`, `pinned` + 0, `order` + 0, CAST(`deleted_at` AS CHAR), CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR), `type` + 0, `user_id` + 0, `class`, `appid`, `appdescription`, `role` FROM items";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `id` + 0, `title`, `colour`, `icon`, `url`, CAST(CASE WHEN `description` IS NOT NULL THEN HEX(`description`) END AS CHAR), `pinned` + 0, `order` + 0, CAST(`deleted_at` AS CHAR), CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR), `type` + 0, `user_id` + 0, `class`, `appid`, `appdescription`, `role` FROM items";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             title: row.try_get(1)?,
             colour: row.try_get(2)?,
             icon: row.try_get(3)?,
             url: row.try_get(4)?,
-            description: row.try_get(5)?,
+            description: row
+                .try_get::<Option<String>, _>(5)?
+                .and_then(|hex| decode_hex_text(hex.as_bytes())),
             pinned: row.try_get::<i64, _>(6)? != 0,
             order: row.try_get(7)?,
             deleted_at: row.try_get(8)?,
@@ -69,6 +72,23 @@ impl Item {
     }
 }
 
+// SQLite volumes can contain invalid UTF-8 even in TEXT columns. Decode a
+// lossless SQL projection and decline to expose malformed text to consumers.
+fn decode_hex_text(hex: &[u8]) -> Option<String> {
+    let (chunks, remainder) = hex.as_chunks::<2>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    let bytes = chunks
+        .iter()
+        .map(|pair| {
+            let digit = |byte: u8| char::from(byte).to_digit(16).map(|d| d as u8);
+            Some((digit(pair[0])? << 4) | digit(pair[1])?)
+        })
+        .collect::<Option<Vec<_>>>()?;
+    String::from_utf8(bytes).ok()
+}
+
 /// A row of the Item parents/children pivot, including duplicate edges.
 #[non_exhaustive]
 pub struct ItemTag {
@@ -82,8 +102,8 @@ pub struct ItemTag {
     pub updated_at: Option<String>,
 }
 impl ItemTag {
-    const SELECT: &str = "SELECT `item_id` + 0, `tag_id` + 0, CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR) FROM item_tag";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `item_id` + 0, `tag_id` + 0, CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR) FROM item_tag";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             item_id: row.try_get(0)?,
             tag_id: row.try_get(1)?,
@@ -118,8 +138,8 @@ pub struct User {
     pub updated_at: Option<String>,
 }
 impl User {
-    const SELECT: &str = "SELECT `id` + 0, `username`, `email`, `avatar`, `password`, `autologin`, `public_front` + 0, `remember_token`, CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR) FROM users";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `id` + 0, `username`, `email`, `avatar`, `password`, `autologin`, `public_front` + 0, `remember_token`, CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR) FROM users";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             username: row.try_get(1)?,
@@ -146,8 +166,9 @@ pub struct ResetToken {
     pub created_at: Option<String>,
 }
 impl ResetToken {
-    const SELECT: &str = "SELECT `email`, `token`, CAST(`created_at` AS CHAR) FROM password_reset_tokens";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str =
+        "SELECT `email`, `token`, CAST(`created_at` AS CHAR) FROM password_reset_tokens";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             email: row.try_get(0)?,
             token: row.try_get(1)?,
@@ -179,8 +200,8 @@ pub struct Setting {
     pub system: bool,
 }
 impl Setting {
-    const SELECT: &str = "SELECT `id` + 0, `group_id` + 0, `key`, `type`, `options`, `label`, `value`, `order`, `system` + 0 FROM settings";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `id` + 0, `group_id` + 0, `key`, `type`, `options`, `label`, `value`, `order`, `system` + 0 FROM settings";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             group_id: row.try_get(1)?,
@@ -206,8 +227,8 @@ pub struct SettingGroup {
     pub order: i64,
 }
 impl SettingGroup {
-    const SELECT: &str = "SELECT `id` + 0, `title`, `order` + 0 FROM setting_groups";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `id` + 0, `title`, `order` + 0 FROM setting_groups";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             title: row.try_get(1)?,
@@ -246,8 +267,8 @@ pub struct Application {
     pub class: Option<String>,
 }
 impl Application {
-    const SELECT: &str = "SELECT `appid`, `name`, `sha`, `icon`, `website`, `license`, `description`, `enhanced` + 0, `tile_background`, CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR), `class` FROM applications";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `appid`, `name`, `sha`, `icon`, `website`, `license`, `description`, `enhanced` + 0, `tile_background`, CAST(`created_at` AS CHAR), CAST(`updated_at` AS CHAR), `class` FROM applications";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             appid: row.try_get(0)?,
             name: row.try_get(1)?,
@@ -283,8 +304,8 @@ pub struct PendingJob {
     pub created_at: i64,
 }
 impl PendingJob {
-    const SELECT: &str = "SELECT `id` + 0, `queue`, `attempts` + 0, `reserved_at` + 0, `available_at` + 0, `created_at` + 0 FROM jobs";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `id` + 0, `queue`, `attempts` + 0, `reserved_at` + 0, `available_at` + 0, `created_at` + 0 FROM jobs";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             queue: row.try_get(1)?,
@@ -310,8 +331,9 @@ pub struct FailedJob {
     pub failed_at: String,
 }
 impl FailedJob {
-    const SELECT: &str = "SELECT `id` + 0, `connection`, `queue`, CAST(`failed_at` AS CHAR) FROM failed_jobs";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str =
+        "SELECT `id` + 0, `connection`, `queue`, CAST(`failed_at` AS CHAR) FROM failed_jobs";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             connection: row.try_get(1)?,
@@ -332,8 +354,8 @@ pub struct CacheEntry {
     pub expiration: i64,
 }
 impl CacheEntry {
-    const SELECT: &str = "SELECT `key`, `value`, `expiration` + 0 FROM cache";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `key`, `value`, `expiration` + 0 FROM cache";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             key: row.try_get(0)?,
             value: row.try_get(1)?,
@@ -353,8 +375,8 @@ pub struct CacheLock {
     pub expiration: i64,
 }
 impl CacheLock {
-    const SELECT: &str = "SELECT `key`, `owner`, `expiration` + 0 FROM cache_locks";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `key`, `owner`, `expiration` + 0 FROM cache_locks";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             key: row.try_get(0)?,
             owner: row.try_get(1)?,
@@ -375,8 +397,8 @@ pub struct Migration {
     pub batch: i64,
 }
 impl Migration {
-    const SELECT: &str = "SELECT `id` + 0, `migration`, `batch` + 0 FROM migrations";
-    fn decode(row: AnyRow) -> sqlx::Result<Self> {
+    pub(super) const SELECT: &str = "SELECT `id` + 0, `migration`, `batch` + 0 FROM migrations";
+    pub(super) fn decode(row: AnyRow) -> sqlx::Result<Self> {
         Ok(Self {
             id: row.try_get(0)?,
             migration: row.try_get(1)?,

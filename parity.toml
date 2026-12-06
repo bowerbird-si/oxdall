@@ -67,43 +67,72 @@ core = true
 [[ability]]
 id = "auth.profiles_and_bcrypt"
 upstream = "Multi-user profile switcher, passwordless profiles, $2y$ bcrypt, public_front, /autologin/{uuid}, proxy headers"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m1_dashboard.rs::protected_profiles_public_boundary_login_remember_and_autologin",
+  "crates/oxdall/tests/m1_dashboard.rs::passwordless_scope_user_crud_and_custom_js_guard",
+  "crates/oxdall/tests/m1_dashboard.rs::proxy_identity_and_roles_require_trusted_peer_and_host",
+  "crates/oxdall/tests/m1_dashboard.rs::csrf_mutations_and_opaque_config",
+]
 core = true
 
 [[ability]]
 id = "dashboard.items_and_tags"
 upstream = "Tiles, tags (folders/tags/categories), pinning, drag reorder, soft delete and trash restore"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m1_dashboard.rs::dashboard_tag_modes_pin_order_trash_and_restore",
+  "crates/oxdall/tests/m1_dashboard.rs::csrf_mutations_and_opaque_config",
+]
 core = true
 
 [[ability]]
 id = "settings.per_user"
 upstream = "4 setting groups, 15 seeded settings (IDs 1-5, 7-16), setting_user overrides and clear"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m1_dashboard.rs::passwordless_scope_user_crud_and_custom_js_guard",
+]
 core = true
 
 [[ability]]
 id = "search.providers_and_launcher"
 upstream = "searchproviders.yaml, quick launcher (/search/items), autocomplete, and 4 Foundation SearchInterface providers"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m1_dashboard.rs::search_config_launch_and_local_tile_ids",
+  "crates/oxdall/src/search.rs::autocomplete_provider_formats",
+]
 core = true
 
 [[ability]]
 id = "media.uploads_and_svg"
-upstream = "/storage/{avatars,backgrounds,icons}, legacy supportedapps->icons rewrite, clean-room SVG sanitizer"
-status = "planned"
+upstream = "/storage/{avatars,backgrounds,icons}, legacy supportedapps->icons rewrite, independent SVG sanitizer"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m1_dashboard.rs::svg_upload_legacy_serving_background_and_blocked_lookups",
+  "crates/oxdall/src/media/fetch.rs::address_policy",
+  "crates/oxdall/src/media/fetch.rs::redirect_is_resolved_and_rechecked_before_network_access",
+]
 core = true
 
 [[ability]]
 id = "items.import_export"
 upstream = "HeimdallExport.json export (GET /api/item) and validated import (POST /api/item)"
-status = "planned"
+status = "covered"
+tests = [
+  "crates/oxdall/tests/m1_dashboard.rs::import_export_schema_and_tag_round_trip",
+]
 core = true
 
 [[ability]]
 id = "views.oxblade_and_assets"
-upstream = "39 migrated oxblade views, rebuilt Vite JS/CSS with Font Awesome Free and clean-room geometric background"
-status = "planned"
+upstream = "39 migrated oxblade views, embedded JS/CSS with system glyphs and an independent geometric background generator"
+status = "covered"
+tests = [
+  "crates/oxdall/src/web/views.rs::embedded_views_render_under_root_and_subpath",
+  "crates/oxdall/tests/m1_dashboard.rs::routes_assets_and_cookie_scope_at_root_and_subpath",
+]
 core = true
 
 [[ability]]

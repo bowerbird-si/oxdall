@@ -67,10 +67,14 @@ pub struct Config {
     pub app_source: Url,
     /// Whether trusted connector operators can also use loopback destinations.
     pub allow_internal_requests: bool,
-    /// Host patterns supplied by the operator. M0 does not trust incoming identity headers.
+    /// Exact hostnames or authorities allowed to forward identity.
     pub trusted_hosts: Vec<String>,
-    /// Proxy IPs/CIDRs supplied by the operator. M0 does not trust proxy identity headers.
+    /// Direct peer IPs or CIDRs allowed to forward identity.
     pub trusted_proxies: Vec<String>,
+    /// Trusted proxy header carrying role names.
+    pub trusted_role_header: String,
+    /// Delimiter separating trusted proxy role names.
+    pub trusted_role_delimiter: String,
     /// Database connection settings.
     pub database: Database,
     /// Explicit nginx cutover override.
@@ -164,14 +168,21 @@ impl Config {
             Some("1" | "true" | "(true)" | "yes" | "on") => Ok(true),
             _ => Err(invalid(key)),
         };
-        let url = |key, default| {
-            Url::parse(get(key).unwrap_or(default))
+        let url = |key, default: &str| {
+            let value = get(key).unwrap_or(default);
+            let value = if key == "APP_URL" && value.starts_with('/') && !value.starts_with("//") {
+                format!("http://localhost{value}")
+            } else {
+                value.to_owned()
+            };
+            Url::parse(&value)
                 .ok()
                 .filter(|url| {
                     matches!(url.scheme(), "http" | "https")
                         && url.host().is_some()
                         && url.username().is_empty()
                         && url.password().is_none()
+                        && (key != "APP_URL" || (url.query().is_none() && url.fragment().is_none()))
                 })
                 .ok_or_else(|| invalid(key))
         };
@@ -237,6 +248,11 @@ impl Config {
             allow_internal_requests: boolean("ALLOW_INTERNAL_REQUESTS")?,
             trusted_hosts: list("TRUSTED_HOSTS"),
             trusted_proxies: list("TRUSTED_PROXIES"),
+            trusted_role_header: get("AUTH_ROLES_HEADER").unwrap_or("remote-groups").to_owned(),
+            trusted_role_delimiter: get("AUTH_ROLES_DELIMITER")
+                .filter(|v| !v.is_empty())
+                .unwrap_or(",")
+                .to_owned(),
             database,
             allow_unmanaged_nginx: boolean("OXDALL_ALLOW_UNMANAGED_NGINX")?,
             allow_custom_js: boolean("OXDALL_ALLOW_CUSTOM_JS")?,
@@ -257,6 +273,8 @@ const KNOWN: &[&str] = &[
     "ALLOW_INTERNAL_REQUESTS",
     "TRUSTED_HOSTS",
     "TRUSTED_PROXIES",
+    "AUTH_ROLES_HEADER",
+    "AUTH_ROLES_DELIMITER",
     "DB_CONNECTION",
     "DB_DATABASE",
     "DB_HOST",

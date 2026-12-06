@@ -1,0 +1,10 @@
+@extends('layouts.app')
+@section('content')
+<h1>Settings</h1>
+@foreach(group in groups)
+<h2>{{ __(group.title) }}</h2>
+<table class="table"><thead><tr><th>Setting</th><th>Value</th><th></th></tr></thead><tbody>
+ @foreach(setting in group.entries)<tr><td>{{ __(setting.label) }}</td><td>{{ setting.value }}</td><td>@if(setting.edit != '')<a href="{{ setting.edit }}">Edit</a>@endif</td></tr>@endforeach
+</tbody></table>
+@endforeach
+@endsection
