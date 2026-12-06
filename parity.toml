@@ -18,7 +18,7 @@ php = "8.4"
 "linuxserver/heimdall" = "2.8.5"
 
 [regenerate]
-setup = "install-php-extensions @composer >/dev/null"
+setup = "install-php-extensions intl mbstring pdo_sqlite >/dev/null"
 command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
@@ -33,7 +33,8 @@ verified = 2026-12-06
 [[ability]]
 id = "db.schema.sqlite"
 upstream = "13-table Heimdall v2.8.5 SQLite schema (root id=0, shared user_id=0, soft deletes, item_tag, setting_user, applications)"
-status = "planned"
+status = "covered"
+tests = ["crates/oxdall/tests/database.rs::sqlite_fresh_seed", "crates/oxdall/tests/database.rs::sqlite_populated_cutover_preserves_legacy_data"]
 core = true
 
 [[ability]]
@@ -45,19 +46,22 @@ core = false
 [[ability]]
 id = "config.env_and_secrets"
 upstream = ".env, process env, and LinuxServer FILE__* secret precedence"
-status = "planned"
+status = "covered"
+tests = ["crates/oxdall/src/config.rs::dotenv_and_file_secrets_precedence"]
 core = true
 
 [[ability]]
 id = "config.nginx_access_gate"
 upstream = "Fail-closed /config/nginx/ access-control check before binding listeners"
-status = "planned"
+status = "covered"
+tests = ["crates/oxdall/tests/nginx.rs::nginx_synthetic_cases", "crates/oxdall/src/nginx_gate.rs::nginx_stock_and_unreferenced_htpasswd", "crates/oxdall/src/nginx_gate.rs::nginx_detects_auth_in_an_included_file", "crates/oxdall/src/nginx_gate.rs::nginx_unknown_policy_fails_closed", "crates/oxdall/src/web/mod.rs::nginx_http_basic_middleware_enforces_gate"]
 core = true
 
 [[ability]]
 id = "i18n.locales"
 upstream = "27 locales / 107 PHP language dictionaries exported via oxblade lang"
-status = "planned"
+status = "covered"
+tests = ["crates/oxdall/src/i18n.rs::embedded_locales_negotiate_replace_and_fall_back"]
 core = true
 
 [[ability]]

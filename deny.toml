@@ -1,4 +1,6 @@
-# cargo-deny, run by `scripts/kit ci deny` and the kit's central daily run.
+# cargo-deny, run by scripts/kit ci deny and the central kit run.
+[graph]
+all-features = true
 
 [advisories]
 version = 2
@@ -6,15 +8,28 @@ yanked = "deny"
 
 [licenses]
 version = 2
-# CDLA-Permissive-2.0 covers the root certificate data (webpki-root-certs) the framework's HTTP client uses;
-# BSL-1.0 (Boost) covers xxhash-rust, which the Redis client uses.
-allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC",
-         "Unicode-3.0", "Zlib", "CC0-1.0", "MPL-2.0", "CDLA-Permissive-2.0", "BSL-1.0"]
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CDLA-Permissive-2.0"]
+# CDLA-Permissive-2.0 covers WebPKI's bundled root certificate data.
+# Oxblade enables laravel-rust-format-core defaults, which pull comrak and
+# finl_unicode's Unicode data. Remove this exception when no longer needed.
+exceptions = [
+    { name = "finl_unicode", allow = ["Unicode-DFS-2016"] },
+]
 confidence-threshold = 0.9
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+
+# Unavoidable splits in the locked dependency graph. This does not bypass
+# checks for advisories, licenses, or sources.
+skip = [
+    { name = "base64", version = "=0.22.1" },
+    { name = "getrandom", version = "=0.2.17" },
+    { name = "hashbrown", version = "=0.16.1" },
+    { name = "syn", version = "=2.0.119" },
+    { name = "windows-sys", version = "=0.52.0" },
+]
 
 [sources]
 unknown-registry = "deny"

@@ -1,0 +1,6 @@
+{
+  "cases": [
+    {"id":"qbit-cookie-and-escaping","torrent":{"progress":0.5,"name":"<script>fixture</script>","dlspeed":20,"upspeed":2},"status":"active"},
+    {"id":"qbit-completed-only","torrent":{"progress":1,"name":"Finished","dlspeed":0,"upspeed":2},"status":"inactive"}
+  ]
+}

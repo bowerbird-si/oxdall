@@ -9,3 +9,7 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 ### Added
 
 - The package scaffold.
+- Heimdall 2.8.5 database initialization and in-place repositories for
+  SQLite and optional MySQL/MariaDB, including a non-executing job inventory.
+- LinuxServer dotenv and secret-file settings, nginx access gate, and 27 locales.
+- Oxdall CLI and the qBittorrent editor and live-stats routes.

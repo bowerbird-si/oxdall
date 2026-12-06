@@ -1,6 +1,6 @@
 # oxdall
 
-Rust port of [`linuxserver/heimdall`](https://packagist.org/packages/linuxserver/heimdall): rust port of linuxserver/Heimdall, the self-hosted application dashboard. Community package, not affiliated with Laravel.
+Rust port of [`linuxserver/heimdall`](https://packagist.org/packages/linuxserver/heimdall): a self-hosted application dashboard. Community package, not affiliated with Laravel.
 
 | If you want to… | Read |
 | --- | --- |

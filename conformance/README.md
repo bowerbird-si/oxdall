@@ -1,22 +1,14 @@
-# Conformance
+# M0 conformance
 
-PHP is the oracle. The pinned PHP project in `php/` runs every case in `cases/` through
-linuxserver/heimdall and writes the results to `fixtures/`. The Rust tests compare the package's
-output with those fixtures.
+The JSON and SQL under `cases/` are synthetic inputs. Rust tests exercise the
+nginx and qBittorrent scenarios, including an HTTP mock that requires its
+login cookie. The database oracle runs the pinned Heimdall 2.8.5 migrations
+and seeders and compares the SQLite schema, seed rows, and migration ledger
+with the Rust SQL.
 
-```text
-conformance/
-├── cases/       inputs, one case per call or scenario, each with a stable id
-├── php/         the Composer project that pins linuxserver/heimdall 2.8.5
-├── fixtures/    PHP's output, generated and committed, with provenance
-└── generate.sh  the regeneration command named in parity.toml
-```
-
-Regenerate in the pinned image (`[environment] image` in `parity.toml`), then compare:
-
-```sh
-scripts/kit parity regenerate
-scripts/kit parity check     # fails if the committed fixtures differ from what PHP generates
-```
-
-Never edit a fixture by hand. The php-parity skill describes cases, diffs and differences from PHP.
+Run `scripts/kit parity check` in the pinned environment. To retain a disposable
+PHP SQLite snapshot locally, run `conformance/generate.sh /tmp/heimdall-m0.sqlite`
+with PHP, cURL, PDO SQLite and Intl available. Then set
+`TEST_HEIMDALL_SQLITE_FIXTURE=/tmp/heimdall-m0.sqlite` when running the Rust tests.
+The harness checks facts directly and does not commit SQLite files or count
+synthetic inputs as generated PHP fixtures.

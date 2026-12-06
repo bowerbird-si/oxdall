@@ -1,0 +1,10 @@
+{
+  "cases": [
+    {"id":"nginx-missing","policy":"open"},
+    {"id":"nginx-stock","site":"server { listen 80; location / { try_files $uri $uri/ /index.php?$query_string; } }","policy":"open"},
+    {"id":"nginx-orphan-htpasswd","site":"server { listen 80; # auth_basic off;\n }","htpasswd":"fixture:unreferenced","policy":"open"},
+    {"id":"nginx-http-basic","site":"server { auth_basic \"Fixture\"; auth_basic_user_file /config/nginx/.htpasswd; }","htpasswd":"fixture:{SHA}+TEPeFoRJV8JdfOsnlz+4wcIEO4=","policy":"basic"},
+    {"id":"nginx-custom-auth","site":"server { location / { auth_request /check; } }","policy":"unmanaged"},
+    {"id":"nginx-custom-include","site":"server { include /config/nginx/custom.conf; }","policy":"unmanaged"}
+  ]
+}
