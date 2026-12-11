@@ -8,12 +8,11 @@ yanked = "deny"
 
 [licenses]
 version = 2
-allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CDLA-Permissive-2.0"]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CDLA-Permissive-2.0"]
 # CDLA-Permissive-2.0 covers WebPKI's bundled root certificate data.
-# Oxblade enables laravel-rust-format-core defaults, which pull comrak and
-# finl_unicode's Unicode data. Remove this exception when no longer needed.
 exceptions = [
-    { name = "finl_unicode", allow = ["Unicode-DFS-2016"] },
+    # Oxblade uses xxhash-rust to identify anonymous component paths.
+    { name = "xxhash-rust", allow = ["BSL-1.0"] },
     # Windows-only dependency of cap-std. The LLVM exception is permissive.
     { name = "winx", allow = ["Apache-2.0 WITH LLVM-exception"] },
 ]

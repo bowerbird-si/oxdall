@@ -1027,12 +1027,26 @@ async fn saved_locale_overrides_accept_language_then_falls_back() {
     f.db.set_setting_override(5, 1, Some("nl")).await.unwrap();
     let response = call(&app, "GET", "/", &[("accept-language", "de")], "").await;
     assert!(response.2.contains(r#"<html lang="nl">"#), "{}", response.2);
-    assert!(response.2.contains("Home-dashboard"), "{}", response.2);
+    assert!(
+        response.2.contains(r#"<nav aria-label="Home-dashboard">"#),
+        "{}",
+        response.2
+    );
     f.db.set_setting_override(5, 1, None).await.unwrap();
     let response = call(&app, "GET", "/", &[("accept-language", "de-AT")], "").await;
     assert!(response.2.contains(r#"<html lang="de">"#));
+    assert!(
+        response.2.contains(r#"<nav aria-label="Home Dashboard">"#),
+        "{}",
+        response.2
+    );
     let response = get(&app, "/").await;
     assert!(response.2.contains(r#"<html lang="en">"#));
+    assert!(
+        response.2.contains(r#"<nav aria-label="Home dashboard">"#),
+        "{}",
+        response.2
+    );
 }
 
 #[tokio::test]

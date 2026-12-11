@@ -2,7 +2,7 @@
 # The docs overview is docs/index.md. Keep every claim and example in step with the README.
 
 tagline = "A self-hosted application dashboard that reads existing Heimdall data."
-lead = "Oxdall is a Rust port of linuxserver/Heimdall v2.8.5. It opens existing SQLite or MySQL dashboard databases, ships the embedded 701-app launcher catalog, polls 35 verified enhanced-app identities, and drops into a LinuxServer /config container volume with native HTTP and HTTPS."
+lead = "Oxdall is a Rust port of linuxserver/Heimdall v2.8.5. It opens existing SQLite or MySQL dashboard databases, ships the embedded 701-app launcher catalog, polls 35 verified enhanced-app identities, and drops into a LinuxServer /config container volume with native HTTP and HTTPS. Oxdall 0.3 renders views with Oxblade 0.6 and does not require a Laravel framework runtime."
 install = "cargo install --locked oxdall"
 
 [[feature]]
@@ -29,7 +29,7 @@ code = """
 docker run --rm -p 8080:80 -p 8443:443 \\
   -e PUID=1000 -e PGID=1000 -e TZ=UTC \\
   -v /path/to/heimdall-config-copy:/config \\
-  ghcr.io/bowerbird-si/oxdall:0.2.0
+  ghcr.io/bowerbird-si/oxdall:0.3.0
 """
 
 [[example]]

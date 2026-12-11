@@ -6,6 +6,21 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Changed
+
+- **Breaking:** Oxdall requires `oxblade` 0.6 (was 0.3). The public
+  `oxdall::i18n::Catalog` now implements the `Translator` trait from Oxblade
+  0.6. Rendering uses Oxblade's finite default work limit.
+
+### Migration from 0.2
+
+Change `oxdall = "0.2"` to `oxdall = "0.3"`. If you use `Catalog` as an
+Oxblade translator, update your direct `oxblade` dependency from `"0.3"` to
+`"0.6"`. The trait import and Oxdall's router setup stay the same. The
+standalone binary does not require the Laravel framework or a data migration.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

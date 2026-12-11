@@ -121,10 +121,7 @@ pub(super) async fn render(
         .iter()
         .map(|(key, value)| (key.clone(), Value::Json(value)))
         .collect();
-    let request = RequestContext {
-        locale: Some(locale.into()),
-        ..Default::default()
-    };
+    let request = RequestContext::default().with_locale(locale);
     let markup = state
         .views
         .render_layers(name, [fields], &request, None)

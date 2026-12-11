@@ -3,6 +3,9 @@
 Oxdall provides a native dashboard and profile editor with tiles, tags, search,
 settings, item import/export, a built-in app catalog, and live statistics for 35 verified enhanced-app identities.
 
+Building from source requires Rust 1.99 or later. Oxdall 0.3 uses Oxblade 0.6 for
+views. It runs without a Laravel framework runtime.
+
 From the repository, build or run the single binary:
 
 ```sh
