@@ -6,6 +6,42 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+Requires `oxblade` 0.8 (was 0.7).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.8 (was 0.7). The `oxblade` crate itself has no API change in 0.8: only its Laravel adapter and its optional `format` feature, neither of which Oxdall uses, moved to Laravel for Rust 0.5.
+
+### Added
+
+- A Discord community badge, a "Questions and help" contact in the issue chooser and `SUPPORT.md`.
+
+### Fixed
+
+- `README.md` and the home page's lead say that Oxdall 0.5 uses Oxblade 0.8 for views and needs no Laravel framework runtime; they still described 0.3 on Oxblade 0.6. The getting-started guide and the home page's image example name the current versions too.
+
+### Migration from 0.4
+
+Update your dependencies in `Cargo.toml`.
+
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.7"
+oxdall = "0.4"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.8"
+oxdall = "0.5"
+```
+
 ## [0.4.0] - 2026-12-17
 
 Requires `oxblade` 0.7 (was 0.6).

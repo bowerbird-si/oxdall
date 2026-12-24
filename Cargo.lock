@@ -1332,9 +1332,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "oxblade"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd43a9be61264cb98cd7998ce96d0da754aabae1669bac2216553b4b96829ca3"
+checksum = "99ae84b4b930a1eb3eb4a9627f444a87a089b91de12d50fe1b6c0e275b685f96"
 dependencies = [
  "blake3",
  "indexmap",
@@ -1346,7 +1346,7 @@ dependencies = [
 
 [[package]]
 name = "oxdall"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "axum",
  "base64 0.22.1",

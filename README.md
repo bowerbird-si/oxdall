@@ -1,7 +1,7 @@
 # oxdall
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxdall/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxdall/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxdall?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxdall) [![docs.rs](https://img.shields.io/docsrs/oxdall?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxdall) [![PHP parity: core](https://img.shields.io/badge/parity-core%20%C2%B7%202%20fixtures-green?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxdall/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxdall/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxdall?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxdall) [![docs.rs](https://img.shields.io/docsrs/oxdall?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxdall) [![PHP parity: core](https://img.shields.io/badge/parity-core%20%C2%B7%202%20fixtures-green?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [`github.com/linuxserver/Heimdall`](https://github.com/linuxserver/Heimdall): a self-hosted application dashboard. Community package, not affiliated with Laravel.
@@ -48,7 +48,7 @@ Install a published release using crates.io, a prebuilt Linux archive, or the OC
 <!-- kit:install -->
 - Install from crates.io with `cargo install --locked oxdall`.
 - Download an archive for your platform from [GitHub Releases](https://github.com/bowerbird-si/oxdall/releases).
-- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:0.4.0`.
+- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:0.5.0`.
 <!-- /kit:install -->
 
 Default binaries include SQLite and MySQL. See the [guide](docs/index.md) or the [container swap procedure](docs/container.md).
@@ -61,9 +61,9 @@ Default binaries include SQLite and MySQL. See the [guide](docs/index.md) or the
 | `oxdall` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
-Oxdall 0.3 uses Oxblade 0.6 for views and does not depend on `laravel-rust` or
-`oxblade-laravel`. If you embed the dashboard, add `oxdall = "0.4"` to your
-`Cargo.toml`. Use `oxblade = "0.7"` if you also use Oxdall's `Catalog` as an
+Oxdall 0.5 uses Oxblade 0.8 for views and does not depend on `laravel-rust` or
+`oxblade-laravel`. If you embed the dashboard, add `oxdall = "0.5"` to your
+`Cargo.toml`. Use `oxblade = "0.8"` if you also use Oxdall's `Catalog` as an
 Oxblade translator.
 
 <!-- kit:counts -->
