@@ -6,6 +6,32 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+Requires `oxblade` 0.9 (was 0.8).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.9 (was 0.8). The `oxblade` crate itself has no API change in 0.9: only its Laravel adapter and its optional `format` feature, neither of which Oxdall uses, moved to Laravel for Rust 0.7.
+
+### Migration from 0.5
+Update your dependencies in `Cargo.toml`.
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.8"
+oxdall = "0.5"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.9"
+oxdall = "0.6"
+```
+
 ## [0.5.0] - 2026-12-24
 
 Requires `oxblade` 0.8 (was 0.7).
