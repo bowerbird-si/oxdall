@@ -48,7 +48,7 @@ Install a published release using crates.io, a prebuilt Linux archive, or the OC
 <!-- kit:install -->
 - Install from crates.io with `cargo install --locked oxdall`.
 - Download an archive for your platform from [GitHub Releases](https://github.com/bowerbird-si/oxdall/releases).
-- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:0.6.0`.
+- Run the image with `docker run ghcr.io/bowerbird-si/oxdall:0.6.1`.
 <!-- /kit:install -->
 
 Default binaries include SQLite and MySQL. See the [guide](docs/index.md) or the [container swap procedure](docs/container.md).
@@ -67,7 +67,7 @@ Oxdall 0.6 uses Oxblade 0.9 for views and does not depend on `laravel-rust` or
 Oxblade translator.
 
 <!-- kit:counts -->
-125 tests · 2 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
+128 tests · 2 PHP fixtures · 6 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
