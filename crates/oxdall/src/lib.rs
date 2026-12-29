@@ -79,3 +79,7 @@ pub type Result<T> = std::result::Result<T, OxdallError>;
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
+
+fn within_xml_namespace_limit(xml: &str) -> bool {
+    xml.matches("xmlns").nth(256).is_none()
+}

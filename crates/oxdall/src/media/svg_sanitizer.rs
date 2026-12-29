@@ -286,6 +286,9 @@ pub fn sanitize_svg(input: &[u8], cfg: &SvgSanitizerConfig) -> Result<String, Sv
         return Err(E::Size);
     }
     let input = std::str::from_utf8(input).map_err(|_| E::Encoding)?;
+    if !crate::within_xml_namespace_limit(input) {
+        return Err(E::Xml);
+    }
     let mut pending = preflight(input)?.into_iter().peekable();
     let doc = Document::parse_with_options(
         input,
@@ -399,6 +402,18 @@ pub fn sanitize_svg(input: &[u8], cfg: &SvgSanitizerConfig) -> Result<String, Sv
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limit_xml_namespace_declarations() {
+        let declarations = (0..256)
+            .map(|i| format!(" xmlns:p{i}='urn:{i}'"))
+            .collect::<String>();
+        assert!(sanitize(&format!("<svg{declarations}/>")).is_ok());
+        assert_eq!(
+            sanitize(&format!("<svg{declarations} xmlns:q='q'/>")),
+            Err(SvgSanitizerError::Xml)
+        );
+    }
 
     fn sanitize(s: &str) -> Result<String, SvgSanitizerError> {
         sanitize_svg(s.as_bytes(), &SvgSanitizerConfig::default())

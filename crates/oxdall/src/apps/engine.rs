@@ -584,6 +584,9 @@ fn at<'a>(mut value: &'a Value, path: &str) -> Option<&'a Value> {
 }
 
 fn xml_doc(xml: &str) -> Option<roxmltree::Document<'_>> {
+    if !crate::within_xml_namespace_limit(xml) {
+        return None;
+    }
     roxmltree::Document::parse_with_options(
         xml,
         roxmltree::ParsingOptions {
@@ -921,6 +924,15 @@ fn grouped(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limit_xml_namespace_declarations() {
+        let declarations = (0..256)
+            .map(|i| format!(" xmlns:p{i}='urn:{i}'"))
+            .collect::<String>();
+        assert!(xml_doc(&format!("<r{declarations}/>")).is_some());
+        assert!(xml_doc(&format!("<r{declarations} xmlns:q='q'/>")).is_none());
+    }
 
     #[test]
     fn structured_protocol_bodies_keep_field_values_as_data() {

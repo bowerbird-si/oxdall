@@ -119,6 +119,7 @@ pub(crate) fn parse_suggestions(provider: &str, bytes: &[u8]) -> Vec<String> {
     if provider == "google" {
         return std::str::from_utf8(bytes)
             .ok()
+            .filter(|s| crate::within_xml_namespace_limit(s))
             .and_then(|s| roxmltree::Document::parse(s).ok())
             .map(|doc| {
                 doc.descendants()
@@ -151,6 +152,21 @@ pub(crate) fn parse_suggestions(provider: &str, bytes: &[u8]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limit_xml_namespace_declarations() {
+        let declarations = (0..256)
+            .map(|i| format!(" xmlns:p{i}='urn:{i}'"))
+            .collect::<String>();
+        let suggestions = |extra: &str| {
+            parse_suggestions(
+                "google",
+                format!("<r{declarations}{extra}><suggestion data='one'/></r>").as_bytes(),
+            )
+        };
+        assert_eq!(suggestions(""), ["one"]);
+        assert!(suggestions(" xmlns:q='q'").is_empty());
+    }
 
     #[test]
     fn autocomplete_provider_formats() {
